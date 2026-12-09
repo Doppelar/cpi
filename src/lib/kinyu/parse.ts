@@ -27,6 +27,12 @@ export function bojPeriod(date: number): string | null {
   return null;
 }
 
+/** 四半期の系列（202602 = 2026年4-6月期）→ "2026Q2" */
+export function bojQuarterPeriod(date: number): string | null {
+  const match = /^(\d{4})0([1-4])$/.exec(String(date));
+  return match ? `${match[1]}Q${match[2]}` : null;
+}
+
 /** 日次の値を月平均にする（このサイトでの計算）。count はその月の日数 */
 export function monthlyAverage(points: readonly DatedValue[]): { period: string; value: number; count: number }[] {
   const byMonth = new Map<string, number[]>();

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createPool } from "@/lib/db";
 import type { StatValue } from "../chingin/values";
 import { logImport, STATS_SCHEMA_SQL, upsertValues } from "../stats/store";
-import { bojPeriod, type DatedValue, monthlyAverage, parseBojResponse, parseJgbCsv } from "./parse";
+import { bojPeriod, bojQuarterPeriod, type DatedValue, monthlyAverage, parseBojResponse, parseJgbCsv } from "./parse";
 
 const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; cpi-site)" };
 const BOJ_API = "https://www.stat-search.boj.or.jp/api/v1/getDataCode";
@@ -30,6 +30,9 @@ const BOJ_SERIES = [
   { db: "MD02", code: "MAM1NAM3DMMO", indicator: "fin.deposit_money" },
   { db: "MD02", code: "MAM1XAM2M2MO", indicator: "fin.m2_sa" },
   { db: "MD02", code: "MAM1XAM3M3MO", indicator: "fin.m3_sa" },
+  { db: "MD13", code: "FAAPOBAL1", indicator: "fin.bank_loans" },
+  { db: "MD13", code: "FAAPOBAL1@", indicator: "fin.bank_loans_yoy" },
+  { db: "FF", code: "FOF_FFAS700L331", indicator: "fin.listed_equity", quarterly: true },
 ] as const;
 
 /** startDate は年月（YYYYMM）。年月日で指定すると圧縮ファイルが返ってくるため */
@@ -58,16 +61,16 @@ export type KinyuImportResult = { status: "imported" | "unchanged"; values: numb
 /** 日本銀行 API と財務省 CSV から値を集める（データベースには書かない） */
 export async function collectKinyuValues(): Promise<StatValue[]> {
   // 1回の問い合わせには、同じデータベース・同じ頻度（日次か月次か）の系列だけをまとめる
-  const groups = new Map<string, { db: string; daily: boolean; codes: string[] }>();
+  const groups = new Map<string, { db: string; frequency: "daily" | "monthly" | "quarterly"; codes: string[] }>();
   for (const s of BOJ_SERIES) {
-    const daily = "daily" in s;
-    const key = `${s.db}|${daily}`;
-    const group = groups.get(key) ?? { db: s.db, daily, codes: [] };
+    const frequency = "daily" in s ? "daily" : "quarterly" in s ? "quarterly" : "monthly";
+    const key = `${s.db}|${frequency}`;
+    const group = groups.get(key) ?? { db: s.db, frequency, codes: [] };
     group.codes.push(s.code);
     groups.set(key, group);
   }
   const results = await Promise.all(
-    [...groups.values()].map((g) => fetchBoj(g.db, g.codes, g.daily ? "199801" : "197001"))
+    [...groups.values()].map((g) => fetchBoj(g.db, g.codes, g.frequency === "daily" ? "199801" : g.frequency === "quarterly" ? "199001" : "197001"))
   );
   const boj: Record<string, DatedValue[]> = Object.assign({}, ...results);
   // 前月末までの全期間（jgbcm_all.csv）と、今月分（jgbcm.csv）を合わせる
@@ -97,7 +100,7 @@ export async function collectKinyuValues(): Promise<StatValue[]> {
   for (const s of BOJ_SERIES) {
     const points = boj[s.code];
     if (!points?.length) throw new Error(`日本銀行 API に ${s.code} の値がありませんでした`);
-    if ("indicator" in s) for (const p of points) push(s.indicator, bojPeriod(p.date), p.value);
+    if ("indicator" in s) for (const p of points) push(s.indicator, "quarterly" in s ? bojQuarterPeriod(p.date) : bojPeriod(p.date), p.value);
   }
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   // コールレート：日次（直近2年）と月平均（今月分は途中なので速報扱い）

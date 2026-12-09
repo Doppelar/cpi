@@ -5,6 +5,7 @@ import { getIndicatorValues, getLastImport } from "@/lib/stats/queries";
 import { latestWithChanges, monthlySeries } from "@/lib/stats/series";
 import { quarterlySeries } from "@/lib/gdp/view";
 import { moneyVelocity } from "@/lib/kinyu/velocity";
+import { equityToGdp, equityToMoney } from "@/lib/kinyu/ratios";
 import { FeedbackLink } from "./feedback-link";
 import { IndicatorChart } from "./indicator-chart";
 
@@ -26,10 +27,10 @@ const dateLabel = (period: string) => {
 
 export async function KinyuDashboard() {
   const [monthly, jgb, daily, money, gdp, lastImport] = await Promise.all([
-    getIndicatorValues(["fin.usdjpy", "fin.reer", "fin.call_rate", "fin.base_rate", "fin.monetary_base_yoy", "fin.m2_yoy", "fin.m3_yoy"], [""]),
+    getIndicatorValues(["fin.usdjpy", "fin.reer", "fin.call_rate", "fin.base_rate", "fin.monetary_base_yoy", "fin.m2_yoy", "fin.m3_yoy", "fin.bank_loans_yoy"], [""]),
     getIndicatorValues(["fin.jgb"], ["2y", "10y", "30y"]),
     getIndicatorValues(["fin.usdjpy_daily", "fin.call_rate_daily", "fin.jgb_daily"], ["", "10y"]),
-    getIndicatorValues(["fin.monetary_base", "fin.m2", "fin.m3", "fin.broad_liquidity", "fin.cash", "fin.deposit_money", "fin.m2_sa", "fin.m3_sa"], [""]),
+    getIndicatorValues(["fin.monetary_base", "fin.m2", "fin.m3", "fin.broad_liquidity", "fin.cash", "fin.deposit_money", "fin.m2_sa", "fin.m3_sa", "fin.bank_loans", "fin.listed_equity"], [""]),
     getIndicatorValues(["gdp.nominal"], [""]),
     getLastImport("kinyu"),
   ]);
@@ -55,6 +56,16 @@ export async function KinyuDashboard() {
   const m3Level = latestWithChanges(monthlySeries(money, "fin.m3"));
   const v2 = velocityM2[velocityM2.length - 1];
   const v2YearAgo = velocityM2.find((p) => v2 && p.ym === v2.ym - 100);
+  const loans = latestWithChanges(monthlySeries(money, "fin.bank_loans"));
+  const loansYoy = latestWithChanges(monthlySeries(monthly, "fin.bank_loans_yoy"));
+  const equity = quarterlySeries(money, "fin.listed_equity");
+  const equityGdp = equityToGdp(equity, nominalGdp);
+  const equityM2 = equityToMoney(equity, monthlySeries(money, "fin.m2"));
+  const eg = equityGdp[equityGdp.length - 1];
+  const egYearAgo = equityGdp.find((p) => eg && p.ym === eg.ym - 100);
+  const lastEquity = equity[equity.length - 1];
+  /** 億円 → 兆円（整数） */
+  const choText = (value: number) => `${Math.round(value / 10000).toLocaleString("ja-JP")}兆円`;
 
   const cards = [
     {
@@ -98,6 +109,20 @@ export async function KinyuDashboard() {
       sub: v2YearAgo ? `1年前 ${v2YearAgo.value.toFixed(3)}回` : "",
       note: "名目GDP÷M2。お金が1年に何回使われたかの目安（このサイトの計算）",
       when: v2 ? formatQuarter(v2.ym) : "",
+    },
+    {
+      label: "銀行貸出（総貸出平残）",
+      value: loans ? choText(loans.value) : "—",
+      sub: loansYoy ? `前年比 ${loansYoy.value > 0 ? "+" : ""}${loansYoy.value.toFixed(1)}%` : "",
+      note: "国内の銀行が企業・個人などに貸しているお金（月中平均）",
+      when: loans ? `${formatMonth(loans.ym)}分` : "",
+    },
+    {
+      label: "上場株式の時価",
+      value: lastEquity ? choText(lastEquity.value) : "—",
+      sub: eg ? `名目GDPの ${eg.value.toFixed(0)}%${egYearAgo ? `（1年前 ${egYearAgo.value.toFixed(0)}%）` : ""}` : "",
+      note: "国内で発行された上場株式の四半期末の時価の合計（資金循環統計）",
+      when: lastEquity ? `${formatQuarter(lastEquity.ym)}末` : "",
     },
   ];
 
@@ -200,12 +225,49 @@ export async function KinyuDashboard() {
           csvName="money-velocity"
         />
         <IndicatorChart
+          title="銀行貸出（総貸出平均残高）"
+          description="国内の銀行（都市銀行・地方銀行など）が、企業・個人・地方公共団体などに貸しているお金の月中平均です。縦軸は0からです。"
+          series={[{ key: "loans", label: "総貸出平残（銀行計）", color: "var(--s5)", points: cho(monthlySeries(money, "fin.bank_loans")) }]}
+          unit="兆円"
+          digits={0}
+          zero
+          defaultRange="all"
+          csvName="bank-loans"
+        />
+        <IndicatorChart
+          title="上場株式の時価（四半期末）"
+          description="国内の企業・金融機関が発行している上場株式の、四半期末の時価の合計です（日本銀行「資金循環統計」）。株式時価総額に近い値で、株価が上がると増え、下がると減ります。縦軸は0からです。"
+          series={[{ key: "equity", label: "上場株式の時価", color: "var(--s6)", points: cho(equity) }]}
+          unit="兆円"
+          digits={0}
+          zero
+          quarterly
+          defaultRange="all"
+          csvName="listed-equity"
+        />
+        <IndicatorChart
+          title="上場株式の時価 ÷ 名目GDP、÷ M2"
+          description="株式の時価が、経済の規模（名目GDP）やお金の量（M2）の何%にあたるかです。名目GDPとの比率は「バフェット指標」とも呼ばれます。このサイトでの計算で、公表値ではありません。株価の先行きを示すものではありません。"
+          series={[
+            { key: "gdp", label: "÷ 名目GDP", color: "var(--s1)", points: equityGdp },
+            { key: "m2", label: "÷ M2", color: "var(--s3)", points: equityM2 },
+          ]}
+          unit="%"
+          digits={1}
+          reference={100}
+          zero
+          quarterly
+          defaultRange="all"
+          csvName="equity-ratios"
+        />
+        <IndicatorChart
           title="お金の量（前年同月比）"
           description="マネタリーベースは日本銀行が直接供給するお金、マネーストック（M2・M3）は企業や個人が持っている預金などのお金です。"
           series={[
             { key: "mb", label: "マネタリーベース", color: "var(--s2)", points: since1970(monthlySeries(monthly, "fin.monetary_base_yoy")) },
             { key: "m2", label: "M2", color: "var(--s1)", points: monthlySeries(monthly, "fin.m2_yoy") },
             { key: "m3", label: "M3", color: "var(--s3)", points: monthlySeries(monthly, "fin.m3_yoy") },
+            { key: "loans", label: "銀行貸出", color: "var(--s5)", points: monthlySeries(monthly, "fin.bank_loans_yoy") },
           ]}
           unit="%"
           reference={0}
@@ -220,8 +282,10 @@ export async function KinyuDashboard() {
           <li>月平均はこのサイトで計算した値です。今月分はまだ月の途中の平均です。</li>
           <li>マネーストックは2004年4月から統計の作り方が変わっていて、それより前はマネーサプライの値です。残高は2003年4月からの新しい統計だけを載せています。</li>
           <li>貨幣流通速度 ＝ 名目GDP（季節調整値・年率換算、内閣府）÷ マネーストック（平均残高・季節調整値の四半期平均、日本銀行）。単位をそろえるため、名目GDPの10億円を億円に直して割っています。</li>
+          <li>上場株式の時価 ÷ 名目GDP ＝ 上場株式の時価（四半期末、日本銀行「資金循環統計」）÷ 名目GDP（季節調整値・年率換算）。÷ M2 は、その四半期の最後の月のM2（平均残高、原数値）で割っています。どちらもこのサイトでの計算です。</li>
+          <li>資金循環統計の直近の四半期は速報で、あとで改訂されることがあります。</li>
           <li>ユーロ円は日本銀行の時系列統計に東京市場の系列がないため、載せていません。</li>
-          <li>株価（日経平均・TOPIX）は、データ提供元の再配信の条件を確認できていないため、載せていません。</li>
+          <li>株価指数（日経平均・TOPIX）は、データ提供元の再配信の条件を確認できていないため、載せていません。株式市場の規模は、日本銀行が公表している資金循環統計の上場株式の時価で示しています。</li>
         </ul>
       </section>
 
@@ -232,7 +296,7 @@ export async function KinyuDashboard() {
         <a href="https://www.stat-search.boj.or.jp/" className="underline" target="_blank" rel="noreferrer">
           日本銀行「時系列統計データ」
         </a>
-        （FM01 無担保コールO/N物レート、FM08 東京市場ドル・円、FM09 実質実効為替レート、IR01 基準貸付利率、MD01 マネタリーベース、MD02 マネーストック）、
+        （FM01 無担保コールO/N物レート、FM08 東京市場ドル・円、FM09 実質実効為替レート、IR01 基準貸付利率、MD01 マネタリーベース、MD02 マネーストック、MD13 貸出・預金動向、FF 資金循環）、
         <a href="https://www.mof.go.jp/jgbs/reference/interest_rate/index.htm" className="underline" target="_blank" rel="noreferrer">
           財務省「国債金利情報」
         </a>
