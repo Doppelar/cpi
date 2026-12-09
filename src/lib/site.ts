@@ -9,6 +9,7 @@ export const PUBLIC_PAGES = [
   { path: "/kakei", priority: 0.9 },
   { path: "/chingin", priority: 0.9 },
   { path: "/saiteichingin", priority: 0.8 },
+  { path: "/hikaku", priority: 0.7 },
   { path: "/about", priority: 0.8 },
   { path: "/voices", priority: 0.6 },
   { path: "/interview", priority: 0.5 },

@@ -31,6 +31,7 @@ const NAV = [
   { href: "/kakei", label: "生活費" },
   { href: "/chingin", label: "賃金" },
   { href: "/saiteichingin", label: "最低賃金" },
+  { href: "/hikaku", label: "くらべる" },
   { href: "/about", label: "CPIとは" },
   { href: "/interview", label: "AIインタビュー" },
   { href: "/voices", label: "みんなの声" },
