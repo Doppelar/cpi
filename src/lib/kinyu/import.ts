@@ -23,6 +23,13 @@ const BOJ_SERIES = [
   { db: "MD01", code: "MABS1AN11@", indicator: "fin.monetary_base_yoy" },
   { db: "MD02", code: "MAM1YAM2M2MO", indicator: "fin.m2_yoy" },
   { db: "MD02", code: "MAM1YAM3M3MO", indicator: "fin.m3_yoy" },
+  { db: "MD02", code: "MAM1NAM2M2MO", indicator: "fin.m2" },
+  { db: "MD02", code: "MAM1NAM3M3MO", indicator: "fin.m3" },
+  { db: "MD02", code: "MAM1NABLBLMO", indicator: "fin.broad_liquidity" },
+  { db: "MD02", code: "MAM1NAM3CCMO", indicator: "fin.cash" },
+  { db: "MD02", code: "MAM1NAM3DMMO", indicator: "fin.deposit_money" },
+  { db: "MD02", code: "MAM1XAM2M2MO", indicator: "fin.m2_sa" },
+  { db: "MD02", code: "MAM1XAM3M3MO", indicator: "fin.m3_sa" },
 ] as const;
 
 /** startDate は年月（YYYYMM）。年月日で指定すると圧縮ファイルが返ってくるため */

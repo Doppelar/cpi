@@ -225,6 +225,13 @@ const financeIndicators: Indicator[] = [
   { ...BOJ, id: "fin.monetary_base_yoy", name: "マネタリーベース（前年比）", unit: "%", kind: "yoy", frequency: "monthly", table: "MD01 MABS1AN11@", definition: "マネタリーベース平均残高の前年同月比" },
   { ...BOJ, id: "fin.m2_yoy", name: "マネーストックM2（前年比）", unit: "%", kind: "yoy", frequency: "monthly", table: "MD02 MAM1YAM2M2MO", definition: "世の中に出回っているお金（現金と国内銀行などの預金）の量の前年同月比。2004年3月以前はマネーサプライ" },
   { ...BOJ, id: "fin.m3_yoy", name: "マネーストックM3（前年比）", unit: "%", kind: "yoy", frequency: "monthly", table: "MD02 MAM1YAM3M3MO", definition: "M2にゆうちょ銀行などの預金も加えた量の前年同月比" },
+  { ...BOJ, id: "fin.m2", name: "マネーストックM2（平均残高）", unit: "億円", kind: "level", frequency: "monthly", table: "MD02 MAM1NAM2M2MO", definition: "現金通貨と、国内銀行など（ゆうちょ銀行などを除く）の預金の合計。2003年4月から" },
+  { ...BOJ, id: "fin.m3", name: "マネーストックM3（平均残高）", unit: "億円", kind: "level", frequency: "monthly", table: "MD02 MAM1NAM3M3MO", definition: "現金通貨と、ゆうちょ銀行・信用組合などを含むすべての預金取扱機関の預金の合計。2003年4月から" },
+  { ...BOJ, id: "fin.broad_liquidity", name: "広義流動性（平均残高）", unit: "億円", kind: "level", frequency: "monthly", table: "MD02 MAM1NABLBLMO", definition: "M3に、投資信託・国債・金融債など、お金に近い金融資産を加えたもの。2003年4月から" },
+  { ...BOJ, id: "fin.cash", name: "現金通貨（平均残高）", unit: "億円", kind: "level", frequency: "monthly", table: "MD02 MAM1NAM3CCMO", definition: "金融機関の外にあるお札と硬貨" },
+  { ...BOJ, id: "fin.deposit_money", name: "預金通貨（平均残高）", unit: "億円", kind: "level", frequency: "monthly", table: "MD02 MAM1NAM3DMMO", definition: "普通預金・当座預金など、すぐに引き出せる預金（M3ベース）" },
+  { ...BOJ, id: "fin.m2_sa", name: "マネーストックM2（平均残高・季節調整値）", unit: "億円", kind: "level", frequency: "monthly", seasonallyAdjusted: true, table: "MD02 MAM1XAM2M2MO", definition: "貨幣流通速度の計算に使う" },
+  { ...BOJ, id: "fin.m3_sa", name: "マネーストックM3（平均残高・季節調整値）", unit: "億円", kind: "level", frequency: "monthly", seasonallyAdjusted: true, table: "MD02 MAM1XAM3M3MO", definition: "貨幣流通速度の計算に使う" },
   { ...MOF_JGB, id: "fin.jgb", name: "国債利回り（月平均）", unit: "%", kind: "rate", frequency: "monthly", definition: "内訳は年限（2y・10y・30y）。日次の値をこのサイトで月平均した" },
   { ...MOF_JGB, id: "fin.jgb_daily", name: "国債利回り（日次）", unit: "%", kind: "rate", frequency: "monthly", definition: "期間は日付。内訳は年限。直近2年分だけ保存" },
 ];

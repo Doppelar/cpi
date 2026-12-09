@@ -1,7 +1,10 @@
 import { formatMonth } from "@/lib/cpi/areas";
+import { formatQuarter } from "@/lib/gdp/parse";
 import { indicator } from "@/lib/stats/catalog";
 import { getIndicatorValues, getLastImport } from "@/lib/stats/queries";
 import { latestWithChanges, monthlySeries } from "@/lib/stats/series";
+import { quarterlySeries } from "@/lib/gdp/view";
+import { moneyVelocity } from "@/lib/kinyu/velocity";
 import { FeedbackLink } from "./feedback-link";
 import { IndicatorChart } from "./indicator-chart";
 
@@ -22,10 +25,12 @@ const dateLabel = (period: string) => {
 };
 
 export async function KinyuDashboard() {
-  const [monthly, jgb, daily, lastImport] = await Promise.all([
+  const [monthly, jgb, daily, money, gdp, lastImport] = await Promise.all([
     getIndicatorValues(["fin.usdjpy", "fin.reer", "fin.call_rate", "fin.base_rate", "fin.monetary_base_yoy", "fin.m2_yoy", "fin.m3_yoy"], [""]),
     getIndicatorValues(["fin.jgb"], ["2y", "10y", "30y"]),
     getIndicatorValues(["fin.usdjpy_daily", "fin.call_rate_daily", "fin.jgb_daily"], ["", "10y"]),
+    getIndicatorValues(["fin.monetary_base", "fin.m2", "fin.m3", "fin.broad_liquidity", "fin.cash", "fin.deposit_money", "fin.m2_sa", "fin.m3_sa"], [""]),
+    getIndicatorValues(["gdp.nominal"], [""]),
     getLastImport("kinyu"),
   ]);
   const usdjpy = monthlySeries(monthly, "fin.usdjpy");
@@ -42,6 +47,14 @@ export async function KinyuDashboard() {
   const reer = latestWithChanges(monthlySeries(monthly, "fin.reer"));
   const m2 = latestWithChanges(monthlySeries(monthly, "fin.m2_yoy"));
   const since1970 = (points: { ym: number; value: number }[]) => points.filter((p) => p.ym >= 197001);
+  /** 億円 → 兆円 */
+  const cho = (points: { ym: number; value: number }[]) => points.map((p) => ({ ym: p.ym, value: Math.round(p.value / 100) / 100 }));
+  const nominalGdp = quarterlySeries(gdp, "gdp.nominal");
+  const velocityM2 = moneyVelocity(nominalGdp, monthlySeries(money, "fin.m2_sa"));
+  const velocityM3 = moneyVelocity(nominalGdp, monthlySeries(money, "fin.m3_sa"));
+  const m3Level = latestWithChanges(monthlySeries(money, "fin.m3"));
+  const v2 = velocityM2[velocityM2.length - 1];
+  const v2YearAgo = velocityM2.find((p) => v2 && p.ym === v2.ym - 100);
 
   const cards = [
     {
@@ -72,6 +85,20 @@ export async function KinyuDashboard() {
       note: "物価の違いも考えた円の総合的な実力。小さいほど円の購買力が弱い",
       when: reer ? `${formatMonth(reer.ym)}分` : "",
     },
+    {
+      label: "お金の総量（M3）",
+      value: m3Level ? `${Math.round(m3Level.value / 10000).toLocaleString("ja-JP")}兆円` : "—",
+      sub: m3Level?.yearAgo != null ? `1年前 ${Math.round(m3Level.yearAgo / 10000).toLocaleString("ja-JP")}兆円` : "",
+      note: "現金と、すべての預金取扱機関の預金の合計（平均残高）",
+      when: m3Level ? `${formatMonth(m3Level.ym)}分` : "",
+    },
+    {
+      label: "貨幣流通速度（M2）",
+      value: v2 ? `${v2.value.toFixed(3)}回` : "—",
+      sub: v2YearAgo ? `1年前 ${v2YearAgo.value.toFixed(3)}回` : "",
+      note: "名目GDP÷M2。お金が1年に何回使われたかの目安（このサイトの計算）",
+      when: v2 ? formatQuarter(v2.ym) : "",
+    },
   ];
 
   return (
@@ -83,7 +110,7 @@ export async function KinyuDashboard() {
         <p className="text-sm text-ink-2">
           円の値打ち（為替）、お金を借りるときの値段（金利）、世の中に出回るお金の量です。円安・金利の上昇は、良い面と悪い面の両方があるため、色で良し悪しは付けていません。
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => (
             <div key={card.label} className="rounded-2xl border border-line bg-card p-4">
               <p className="text-sm font-semibold">{card.label}</p>
@@ -131,6 +158,48 @@ export async function KinyuDashboard() {
           csvName="interest-rates"
         />
         <IndicatorChart
+          title="お金の総量（平均残高）"
+          description="縦軸は0からです。マネタリーベースは日本銀行が供給したお金、M2・M3は企業や個人が持っているお金、広義流動性はそれに投資信託や国債などを加えたものです。M2・M3・広義流動性は2003年4月からです。"
+          series={[
+            { key: "bl", label: "広義流動性", color: "var(--s7)", points: cho(monthlySeries(money, "fin.broad_liquidity")) },
+            { key: "m3", label: "M3", color: "var(--s3)", points: cho(monthlySeries(money, "fin.m3")) },
+            { key: "m2", label: "M2", color: "var(--s1)", points: cho(monthlySeries(money, "fin.m2")) },
+            { key: "mb", label: "マネタリーベース", color: "var(--s2)", points: cho(since1970(monthlySeries(money, "fin.monetary_base"))) },
+          ]}
+          unit="兆円"
+          digits={0}
+          zero
+          defaultRange="20y"
+          csvName="money-stock-level"
+        />
+        <IndicatorChart
+          title="現金と預金（M3の内訳、平均残高）"
+          description="現金通貨はお札と硬貨、預金通貨は普通預金などすぐ引き出せる預金です。定期預金などは、このどちらにも入りません。"
+          series={[
+            { key: "deposit", label: "預金通貨", color: "var(--s1)", points: cho(monthlySeries(money, "fin.deposit_money")) },
+            { key: "cash", label: "現金通貨", color: "var(--s4)", points: cho(monthlySeries(money, "fin.cash")) },
+          ]}
+          unit="兆円"
+          digits={0}
+          zero
+          defaultRange="all"
+          csvName="cash-deposit"
+        />
+        <IndicatorChart
+          title="貨幣流通速度（名目GDP ÷ マネーストック）"
+          description="1年間の名目GDPを、その期のお金の量（季節調整値の3か月平均）で割った値です。値が下がるときは、経済の規模（名目GDP）に比べて、預金などとして持たれたままのお金が増えていることを表し、上がるときはその逆です。このサイトでの計算で、公表値ではありません。"
+          series={[
+            { key: "m2", label: "M2の流通速度", color: "var(--s1)", points: velocityM2 },
+            { key: "m3", label: "M3の流通速度", color: "var(--s3)", points: velocityM3 },
+          ]}
+          unit="回"
+          digits={3}
+          zero
+          quarterly
+          defaultRange="all"
+          csvName="money-velocity"
+        />
+        <IndicatorChart
           title="お金の量（前年同月比）"
           description="マネタリーベースは日本銀行が直接供給するお金、マネーストック（M2・M3）は企業や個人が持っている預金などのお金です。"
           series={[
@@ -149,7 +218,8 @@ export async function KinyuDashboard() {
         <ul className="list-disc space-y-1.5 pl-5 text-ink-2">
           <li>日本銀行が決める「政策金利」そのものではなく、実際に取引されたコール翌日物の金利を載せています。{indicator("fin.call_rate").definition}。</li>
           <li>月平均はこのサイトで計算した値です。今月分はまだ月の途中の平均です。</li>
-          <li>マネーストックは2004年4月から統計の作り方が変わっていて、それより前はマネーサプライの値です。</li>
+          <li>マネーストックは2004年4月から統計の作り方が変わっていて、それより前はマネーサプライの値です。残高は2003年4月からの新しい統計だけを載せています。</li>
+          <li>貨幣流通速度 ＝ 名目GDP（季節調整値・年率換算、内閣府）÷ マネーストック（平均残高・季節調整値の四半期平均、日本銀行）。単位をそろえるため、名目GDPの10億円を億円に直して割っています。</li>
           <li>ユーロ円は日本銀行の時系列統計に東京市場の系列がないため、載せていません。</li>
           <li>株価（日経平均・TOPIX）は、データ提供元の再配信の条件を確認できていないため、載せていません。</li>
         </ul>
