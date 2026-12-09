@@ -3,10 +3,12 @@ import { type NextRequest, NextResponse } from "next/server";
 import { AREA_IDS } from "@/lib/cpi/areas";
 import { importArea } from "@/lib/cpi/import";
 import { CPI_CACHE_TAG } from "@/lib/cpi/queries";
+import { importChingin } from "@/lib/chingin/import";
 import { importKakei } from "@/lib/kakei/import";
 import { KAKEI_CACHE_TAG } from "@/lib/kakei/queries";
 import { importKeiki } from "@/lib/keiki/import";
 import { KEIKI_CACHE_TAG } from "@/lib/keiki/queries";
+import { STATS_CACHE_TAG } from "@/lib/stats/queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,6 +50,10 @@ export async function GET(request: NextRequest) {
   if (kakei?.status === "imported") {
     revalidateTag(KAKEI_CACHE_TAG);
   }
+  const chingin = await attempt("chingin", () => importChingin({ force }));
+  if (chingin?.status === "imported") {
+    revalidateTag(STATS_CACHE_TAG);
+  }
   const failed = Object.keys(errors).length > 0;
-  return NextResponse.json({ results, keiki, kakei, errors }, { status: failed ? 500 : 200 });
+  return NextResponse.json({ results, keiki, kakei, chingin, errors }, { status: failed ? 500 : 200 });
 }

@@ -29,6 +29,7 @@ const NAV = [
   { href: "/tokyo", label: "東京都区部" },
   { href: "/keiki", label: "景気動向指数" },
   { href: "/kakei", label: "生活費" },
+  { href: "/chingin", label: "賃金" },
   { href: "/about", label: "CPIとは" },
   { href: "/interview", label: "AIインタビュー" },
   { href: "/voices", label: "みんなの声" },
@@ -107,6 +108,18 @@ export default function RootLayout({
                 rel="noreferrer"
               >
                 https://www.stat.go.jp/data/kakei/sokuhou/tsuki/index.html
+              </a>
+              ）
+            </p>
+            <p>
+              賃金のページの出典：厚生労働省「毎月勤労統計調査」（
+              <a
+                className="underline"
+                href="https://www.mhlw.go.jp/toukei/list/30-1a.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                https://www.mhlw.go.jp/toukei/list/30-1a.html
               </a>
               ）
             </p>

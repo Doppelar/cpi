@@ -5,6 +5,7 @@ export const FEEDBACK_TOPICS = [
   "消費者物価指数（東京都区部）",
   "景気動向指数",
   "家計調査（生活費）",
+  "賃金・労働時間",
   "サイト全体・その他",
 ] as const;
 
@@ -81,6 +82,7 @@ export function topicFromPath(path: string | undefined): FeedbackInput["topic"] 
   if (path?.startsWith("/tokyo")) return "消費者物価指数（東京都区部）";
   if (path?.startsWith("/keiki")) return "景気動向指数";
   if (path?.startsWith("/kakei")) return "家計調査（生活費）";
+  if (path?.startsWith("/chingin")) return "賃金・労働時間";
   if (path === "/" || path?.startsWith("/?")) return "消費者物価指数（全国）";
   return "サイト全体・その他";
 }
