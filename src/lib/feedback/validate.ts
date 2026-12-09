@@ -11,6 +11,7 @@ export const FEEDBACK_TOPICS = [
   "手取りシミュレーション",
   "雇用",
   "GDP",
+  "金利・為替",
   "サイト全体・その他",
 ] as const;
 
@@ -93,6 +94,7 @@ export function topicFromPath(path: string | undefined): FeedbackInput["topic"] 
   if (path?.startsWith("/tedori")) return "手取りシミュレーション";
   if (path?.startsWith("/koyou")) return "雇用";
   if (path?.startsWith("/gdp")) return "GDP";
+  if (path?.startsWith("/kinyu")) return "金利・為替";
   if (path === "/" || path?.startsWith("/?")) return "消費者物価指数（全国）";
   return "サイト全体・その他";
 }

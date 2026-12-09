@@ -6,6 +6,7 @@ import { CPI_CACHE_TAG } from "@/lib/cpi/queries";
 import { importChingin } from "@/lib/chingin/import";
 import { importKakei } from "@/lib/kakei/import";
 import { importGdp } from "@/lib/gdp/import";
+import { importKinyu } from "@/lib/kinyu/import";
 import { importKoyou } from "@/lib/koyou/import";
 import { importMinWage } from "@/lib/minwage/import";
 import { KAKEI_CACHE_TAG } from "@/lib/kakei/queries";
@@ -57,9 +58,10 @@ export async function GET(request: NextRequest) {
   const minwage = await attempt("minwage", () => importMinWage({ force }));
   const koyou = await attempt("koyou", () => importKoyou({ force }));
   const gdp = await attempt("gdp", () => importGdp({ force }));
-  if ([chingin, minwage, koyou, gdp].some((result) => result?.status === "imported")) {
+  const kinyu = await attempt("kinyu", () => importKinyu({ force }));
+  if ([chingin, minwage, koyou, gdp, kinyu].some((result) => result?.status === "imported")) {
     revalidateTag(STATS_CACHE_TAG);
   }
   const failed = Object.keys(errors).length > 0;
-  return NextResponse.json({ results, keiki, kakei, chingin, minwage, koyou, gdp, errors }, { status: failed ? 500 : 200 });
+  return NextResponse.json({ results, keiki, kakei, chingin, minwage, koyou, gdp, kinyu, errors }, { status: failed ? 500 : 200 });
 }

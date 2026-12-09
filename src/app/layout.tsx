@@ -29,6 +29,7 @@ const NAV = [
   { href: "/tokyo", label: "東京都区部" },
   { href: "/gdp", label: "GDP" },
   { href: "/keiki", label: "景気動向指数" },
+  { href: "/kinyu", label: "金利・為替" },
   { href: "/kakei", label: "生活費" },
   { href: "/chingin", label: "賃金" },
   { href: "/saiteichingin", label: "最低賃金" },

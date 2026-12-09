@@ -11,6 +11,7 @@ export const PUBLIC_PAGES = [
   { path: "/saiteichingin", priority: 0.8 },
   { path: "/koyou", priority: 0.8 },
   { path: "/gdp", priority: 0.8 },
+  { path: "/kinyu", priority: 0.8 },
   { path: "/hikaku", priority: 0.7 },
   { path: "/tedori", priority: 0.7 },
   { path: "/about", priority: 0.8 },

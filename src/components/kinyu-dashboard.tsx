@@ -1,0 +1,173 @@
+import { formatMonth } from "@/lib/cpi/areas";
+import { indicator } from "@/lib/stats/catalog";
+import { getIndicatorValues, getLastImport } from "@/lib/stats/queries";
+import { latestWithChanges, monthlySeries } from "@/lib/stats/series";
+import { FeedbackLink } from "./feedback-link";
+import { IndicatorChart } from "./indicator-chart";
+
+type Value = { indicator: string; period: string; dimension: string; value: number };
+
+/** 日次（"2026-12-07"）の最新の値と、その日付 */
+function latestDaily(values: readonly Value[], id: string, dimension = "") {
+  const list = values.filter((v) => v.indicator === id && v.dimension === dimension).sort((a, b) => a.period.localeCompare(b.period));
+  const last = list[list.length - 1];
+  if (!last) return null;
+  const yearAgo = [...list].reverse().find((v) => v.period <= `${Number(last.period.slice(0, 4)) - 1}${last.period.slice(4)}`);
+  return { date: last.period, value: last.value, yearAgo: yearAgo?.value ?? null, yearAgoDate: yearAgo?.period ?? null };
+}
+
+const dateLabel = (period: string) => {
+  const [y, m, d] = period.split("-").map(Number);
+  return `${y}年${m}月${d}日`;
+};
+
+export async function KinyuDashboard() {
+  const [monthly, jgb, daily, lastImport] = await Promise.all([
+    getIndicatorValues(["fin.usdjpy", "fin.reer", "fin.call_rate", "fin.base_rate", "fin.monetary_base_yoy", "fin.m2_yoy", "fin.m3_yoy"], [""]),
+    getIndicatorValues(["fin.jgb"], ["2y", "10y", "30y"]),
+    getIndicatorValues(["fin.usdjpy_daily", "fin.call_rate_daily", "fin.jgb_daily"], ["", "10y"]),
+    getLastImport("kinyu"),
+  ]);
+  const usdjpy = monthlySeries(monthly, "fin.usdjpy");
+  if (usdjpy.length === 0) {
+    return (
+      <p className="rounded-xl border border-line bg-card p-6 text-ink-2">
+        データを準備中です。しばらくしてからもう一度ご覧ください。
+      </p>
+    );
+  }
+  const fx = latestDaily(daily, "fin.usdjpy_daily");
+  const jgb10 = latestDaily(daily, "fin.jgb_daily", "10y");
+  const call = latestDaily(daily, "fin.call_rate_daily");
+  const reer = latestWithChanges(monthlySeries(monthly, "fin.reer"));
+  const m2 = latestWithChanges(monthlySeries(monthly, "fin.m2_yoy"));
+  const since1970 = (points: { ym: number; value: number }[]) => points.filter((p) => p.ym >= 197001);
+
+  const cards = [
+    {
+      label: "ドル円",
+      value: fx ? `${fx.value.toFixed(2)}円` : "—",
+      sub: fx?.yearAgo != null ? `1年前 ${fx.yearAgo.toFixed(2)}円` : "",
+      note: "1ドルが何円か（東京市場17時）。数字が大きいほど円安",
+      when: fx ? dateLabel(fx.date) : "",
+    },
+    {
+      label: "長期金利（10年国債利回り）",
+      value: jgb10 ? `${jgb10.value.toFixed(3)}%` : "—",
+      sub: jgb10?.yearAgo != null ? `1年前 ${jgb10.yearAgo.toFixed(3)}%` : "",
+      note: "住宅ローンの固定金利などの目安になる金利",
+      when: jgb10 ? dateLabel(jgb10.date) : "",
+    },
+    {
+      label: "短期金利（無担保コール翌日物）",
+      value: call ? `${call.value.toFixed(3)}%` : "—",
+      sub: call?.yearAgo != null ? `1年前 ${call.yearAgo.toFixed(3)}%` : "",
+      note: "日本銀行の金融政策の誘導目標になっている金利（実際の取引の平均）",
+      when: call ? dateLabel(call.date) : "",
+    },
+    {
+      label: "実質実効為替レート",
+      value: reer ? reer.value.toFixed(1) : "—",
+      sub: reer?.yearAgo != null ? `1年前 ${reer.yearAgo.toFixed(1)}（2020年=100）` : "",
+      note: "物価の違いも考えた円の総合的な実力。小さいほど円の購買力が弱い",
+      when: reer ? `${formatMonth(reer.ym)}分` : "",
+    },
+  ];
+
+  return (
+    <div className="space-y-10">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-bold sm:text-3xl">金利・為替・マネー</h1>
+        </div>
+        <p className="text-sm text-ink-2">
+          円の値打ち（為替）、お金を借りるときの値段（金利）、世の中に出回るお金の量です。円安・金利の上昇は、良い面と悪い面の両方があるため、色で良し悪しは付けていません。
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map((card) => (
+            <div key={card.label} className="rounded-2xl border border-line bg-card p-4">
+              <p className="text-sm font-semibold">{card.label}</p>
+              <p className="tabular mt-1 text-3xl font-bold">{card.value}</p>
+              <p className="tabular text-sm text-ink-2">{card.sub}</p>
+              <p className="mt-1 text-xs text-ink-3">{card.note}</p>
+              <p className="mt-1 text-xs text-ink-3">{card.when}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <IndicatorChart
+          title="ドル円（月中平均）"
+          description="東京市場の17時時点の相場の月平均です。線が上がるほど円安（1ドルを買うのに多くの円が要る）です。"
+          series={[{ key: "usdjpy", label: "ドル円", color: "var(--s1)", points: usdjpy }]}
+          unit="円"
+          digits={2}
+          csvName="usdjpy"
+        />
+        <IndicatorChart
+          title="実質実効為替レート指数"
+          description="点線の100が2020年平均です。長い期間で見ると、名目のドル円より「円の買う力」の変化がよく分かります。"
+          series={[{ key: "reer", label: "実質実効為替レート", color: "var(--s3)", points: monthlySeries(monthly, "fin.reer") }]}
+          unit=""
+          reference={100}
+          zero
+          defaultRange="all"
+          csvName="real-effective-exchange-rate"
+        />
+        <IndicatorChart
+          title="金利（月平均）"
+          description="国債利回りは財務省の日次の値、コール翌日物は日本銀行の日次の値を、このサイトで月平均したものです。基準貸付利率は日本銀行の公表値です。"
+          series={[
+            { key: "call", label: "無担保コール翌日物", color: "var(--s2)", points: monthlySeries(monthly, "fin.call_rate") },
+            { key: "jgb2", label: "国債2年", color: "var(--s4)", points: monthlySeries(jgb, "fin.jgb", "2y") },
+            { key: "jgb10", label: "国債10年", color: "var(--s1)", points: monthlySeries(jgb, "fin.jgb", "10y") },
+            { key: "jgb30", label: "国債30年", color: "var(--s7)", points: monthlySeries(jgb, "fin.jgb", "30y") },
+            { key: "base", label: "基準貸付利率", color: "var(--text-primary)", dashed: true, points: since1970(monthlySeries(monthly, "fin.base_rate")) },
+          ]}
+          unit="%"
+          digits={3}
+          reference={0}
+          csvName="interest-rates"
+        />
+        <IndicatorChart
+          title="お金の量（前年同月比）"
+          description="マネタリーベースは日本銀行が直接供給するお金、マネーストック（M2・M3）は企業や個人が持っている預金などのお金です。"
+          series={[
+            { key: "mb", label: "マネタリーベース", color: "var(--s2)", points: since1970(monthlySeries(monthly, "fin.monetary_base_yoy")) },
+            { key: "m2", label: "M2", color: "var(--s1)", points: monthlySeries(monthly, "fin.m2_yoy") },
+            { key: "m3", label: "M3", color: "var(--s3)", points: monthlySeries(monthly, "fin.m3_yoy") },
+          ]}
+          unit="%"
+          reference={0}
+          csvName="money"
+        />
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-line bg-card p-4 text-sm sm:p-6">
+        <h2 className="text-lg font-bold">この数字の見方</h2>
+        <ul className="list-disc space-y-1.5 pl-5 text-ink-2">
+          <li>日本銀行が決める「政策金利」そのものではなく、実際に取引されたコール翌日物の金利を載せています。{indicator("fin.call_rate").definition}。</li>
+          <li>月平均はこのサイトで計算した値です。今月分はまだ月の途中の平均です。</li>
+          <li>マネーストックは2004年4月から統計の作り方が変わっていて、それより前はマネーサプライの値です。</li>
+          <li>ユーロ円は日本銀行の時系列統計に東京市場の系列がないため、載せていません。</li>
+          <li>株価（日経平均・TOPIX）は、データ提供元の再配信の条件を確認できていないため、載せていません。</li>
+        </ul>
+      </section>
+
+      <FeedbackLink from="/kinyu" subject="金利・為替" />
+
+      <p className="text-xs text-ink-3">
+        出典：
+        <a href="https://www.stat-search.boj.or.jp/" className="underline" target="_blank" rel="noreferrer">
+          日本銀行「時系列統計データ」
+        </a>
+        （FM01 無担保コールO/N物レート、FM08 東京市場ドル・円、FM09 実質実効為替レート、IR01 基準貸付利率、MD01 マネタリーベース、MD02 マネーストック）、
+        <a href="https://www.mof.go.jp/jgbs/reference/interest_rate/index.htm" className="underline" target="_blank" rel="noreferrer">
+          財務省「国債金利情報」
+        </a>
+        。{lastImport && `最終取得：${new Date(lastImport).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" })}。`}
+      </p>
+    </div>
+  );
+}

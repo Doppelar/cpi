@@ -196,7 +196,40 @@ const gdpIndicators: Indicator[] = [
   { ...QE, id: "gdp.deflator_yoy", name: "GDPデフレーター（前年同期比）", unit: "%", kind: "yoy", real: null, seasonallyAdjusted: false, table: "四半期デフレーター原系列 前年同期比（rdef-qg）", definition: `名目GDP÷実質GDPで表される、国内で生産されたもの全体の物価の動き。${QE_NOTE}` },
 ];
 
-export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators, ...laborIndicators, ...gdpIndicators];
+const BOJ = {
+  category: "finance" as const,
+  real: null,
+  seasonallyAdjusted: false,
+  source: "日本銀行「時系列統計データ」",
+  sourceUrl: "https://www.stat-search.boj.or.jp/",
+  update: "日次の系列は毎営業日、月次の系列は翌月上旬〜中旬",
+};
+const MOF_JGB = {
+  category: "finance" as const,
+  real: null,
+  seasonallyAdjusted: false,
+  source: "財務省「国債金利情報」",
+  sourceUrl: "https://www.mof.go.jp/jgbs/reference/interest_rate/index.htm",
+  table: "国債金利情報（jgbcm_all.csv）",
+  update: "毎営業日",
+};
+
+const financeIndicators: Indicator[] = [
+  { ...BOJ, id: "fin.call_rate", name: "無担保コール翌日物金利（月平均）", unit: "%", kind: "rate", frequency: "monthly", table: "FM01 STRDCLUCON の日次の平均値をこのサイトで月平均", definition: "銀行どうしが翌日まで無担保でお金を貸し借りするときの金利。日本銀行の金融政策の誘導目標になっている" },
+  { ...BOJ, id: "fin.call_rate_daily", name: "無担保コール翌日物金利（日次）", unit: "%", kind: "rate", frequency: "monthly", table: "FM01 STRDCLUCON（平均値）", definition: "期間は日付（2026-12-07）。直近2年分だけ保存" },
+  { ...BOJ, id: "fin.base_rate", name: "基準割引率および基準貸付利率", unit: "%", kind: "rate", frequency: "monthly", table: "IR01 MADR1M", definition: "日本銀行が金融機関にお金を貸すときの金利（補完貸付の金利）" },
+  { ...BOJ, id: "fin.usdjpy", name: "ドル円（東京市場17時、月中平均）", unit: "円/ドル", kind: "level", frequency: "monthly", table: "FM08 FXERM07", definition: "1ドルが何円か。数字が大きいほど円安" },
+  { ...BOJ, id: "fin.usdjpy_daily", name: "ドル円（東京市場17時、日次）", unit: "円/ドル", kind: "level", frequency: "monthly", table: "FM08 FXERD04", definition: "期間は日付。直近2年分だけ保存" },
+  { ...BOJ, id: "fin.reer", name: "実質実効為替レート指数", unit: "2020年=100", kind: "index", frequency: "monthly", baseYear: 2020, table: "FM09 FX180110002", definition: "相手国との物価の違いと貿易量を考えた、円の総合的な実力。数字が小さいほど円の購買力が弱い（円安）" },
+  { ...BOJ, id: "fin.monetary_base", name: "マネタリーベース（平均残高）", unit: "億円", kind: "level", frequency: "monthly", table: "MD01 MABS1AN11", definition: "日本銀行が供給するお金（お札・硬貨・日銀当座預金）の量" },
+  { ...BOJ, id: "fin.monetary_base_yoy", name: "マネタリーベース（前年比）", unit: "%", kind: "yoy", frequency: "monthly", table: "MD01 MABS1AN11@", definition: "マネタリーベース平均残高の前年同月比" },
+  { ...BOJ, id: "fin.m2_yoy", name: "マネーストックM2（前年比）", unit: "%", kind: "yoy", frequency: "monthly", table: "MD02 MAM1YAM2M2MO", definition: "世の中に出回っているお金（現金と国内銀行などの預金）の量の前年同月比。2004年3月以前はマネーサプライ" },
+  { ...BOJ, id: "fin.m3_yoy", name: "マネーストックM3（前年比）", unit: "%", kind: "yoy", frequency: "monthly", table: "MD02 MAM1YAM3M3MO", definition: "M2にゆうちょ銀行などの預金も加えた量の前年同月比" },
+  { ...MOF_JGB, id: "fin.jgb", name: "国債利回り（月平均）", unit: "%", kind: "rate", frequency: "monthly", definition: "内訳は年限（2y・10y・30y）。日次の値をこのサイトで月平均した" },
+  { ...MOF_JGB, id: "fin.jgb_daily", name: "国債利回り（日次）", unit: "%", kind: "rate", frequency: "monthly", definition: "期間は日付。内訳は年限。直近2年分だけ保存" },
+];
+
+export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators, ...laborIndicators, ...gdpIndicators, ...financeIndicators];
 
 const byId = new Map(INDICATORS.map((indicator) => [indicator.id, indicator]));
 
