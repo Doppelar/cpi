@@ -22,20 +22,32 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const force = request.nextUrl.searchParams.get("force") === "1";
+  // どれか1つが失敗しても、ほかの取り込みは続ける（失敗は最後に 500 で知らせる）
+  const errors: Record<string, string> = {};
+  const attempt = async <T,>(name: string, run: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await run();
+    } catch (error) {
+      console.error(`${name} の取り込みに失敗しました`, error);
+      errors[name] = error instanceof Error ? error.message : String(error);
+      return null;
+    }
+  };
   const results = [];
   for (const area of AREA_IDS) {
-    results.push(await importArea(area, { force }));
+    results.push(await attempt(`cpi:${area}`, () => importArea(area, { force })));
   }
-  if (results.some((result) => result.status === "imported")) {
+  if (results.some((result) => result?.status === "imported")) {
     revalidateTag(CPI_CACHE_TAG);
   }
-  const keiki = await importKeiki({ force });
-  if (keiki.status === "imported" || keiki.judgmentsAdded > 0) {
+  const keiki = await attempt("keiki", () => importKeiki({ force }));
+  if (keiki && (keiki.status === "imported" || keiki.judgmentsAdded > 0)) {
     revalidateTag(KEIKI_CACHE_TAG);
   }
-  const kakei = await importKakei({ force });
-  if (kakei.status === "imported") {
+  const kakei = await attempt("kakei", () => importKakei({ force }));
+  if (kakei?.status === "imported") {
     revalidateTag(KAKEI_CACHE_TAG);
   }
-  return NextResponse.json({ results, keiki, kakei });
+  const failed = Object.keys(errors).length > 0;
+  return NextResponse.json({ results, keiki, kakei, errors }, { status: failed ? 500 : 200 });
 }

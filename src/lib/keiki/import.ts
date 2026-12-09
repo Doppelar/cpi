@@ -10,18 +10,27 @@ import {
   parseLongSeries,
   type SeriesId,
 } from "./parse";
-import { DI_BASE, DI_PAGE_URL } from "./source";
+import { DI_BASE, DI_PAGE_URL, findCiPrefix } from "./source";
 
 
+/** ファイル名の後ろの部分（頭の4けたは発表ごとに変わるので、公開ページから読む） */
 const FILES = {
-  long: "1109ci.xlsx",
-  leading: "1109ci1.xlsx",
-  coincident: "1109ci2.xlsx",
-  lagging: "1109ci3.xlsx",
-  leadingContribution: "1109ci_cont1.xlsx",
-  coincidentContribution: "1109ci_cont2.xlsx",
-  laggingContribution: "1109ci_cont3.xlsx",
+  long: "ci.xlsx",
+  leading: "ci1.xlsx",
+  coincident: "ci2.xlsx",
+  lagging: "ci3.xlsx",
+  leadingContribution: "ci_cont1.xlsx",
+  coincidentContribution: "ci_cont2.xlsx",
+  laggingContribution: "ci_cont3.xlsx",
 } as const;
+
+async function currentPrefix(): Promise<string> {
+  const page = await fetch(DI_PAGE_URL, { cache: "no-store", headers: HEADERS });
+  if (!page.ok) throw new Error(`${DI_PAGE_URL} の取得に失敗しました (${page.status})`);
+  const prefix = findCiPrefix(await page.text());
+  if (!prefix) throw new Error(`${DI_PAGE_URL} に景気動向指数の Excel が見つかりませんでした`);
+  return prefix;
+}
 
 const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; cpi-site)" };
 
@@ -131,8 +140,9 @@ export type KeikiImportResult = {
  */
 export async function importKeiki({ force = false } = {}): Promise<KeikiImportResult> {
   const names = Object.keys(FILES) as (keyof typeof FILES)[];
+  const prefix = await currentPrefix();
   const buffers = await Promise.all(
-    names.map((name) => download(`${DI_BASE}${FILES[name]}`))
+    names.map((name) => download(`${DI_BASE}${prefix}${FILES[name]}`))
   );
   const files = Object.fromEntries(
     names.map((name, i) => [name, buffers[i]])
