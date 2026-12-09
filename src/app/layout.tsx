@@ -32,6 +32,7 @@ const NAV = [
   { href: "/chingin", label: "賃金" },
   { href: "/saiteichingin", label: "最低賃金" },
   { href: "/hikaku", label: "くらべる" },
+  { href: "/tedori", label: "手取り試算" },
   { href: "/about", label: "CPIとは" },
   { href: "/interview", label: "AIインタビュー" },
   { href: "/voices", label: "みんなの声" },

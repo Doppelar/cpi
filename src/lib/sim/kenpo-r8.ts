@@ -1,0 +1,120 @@
+/**
+ * 協会けんぽ（全国健康保険協会）の令和8年度の保険料率と、標準報酬月額の等級表。
+ * 出典：全国健康保険協会「令和8年3月分（4月納付分）からの健康保険・厚生年金保険の保険料額表」
+ * https://www.kyoukaikenpo.or.jp/assets/r8ippan3.xlsx （2026年12月9日に取得し、このファイルに写した）
+ * 料率は毎年3月分から改定されるため、年に1回この表を更新する。
+ */
+export const KENPO_SOURCE_URL = "https://www.kyoukaikenpo.or.jp/assets/r8ippan3.xlsx";
+export const KENPO_FISCAL_YEAR = 2026;
+
+/** 介護保険料率（40〜64歳、全国一律） */
+export const CARE_RATE = 0.0162;
+/** 子ども・子育て支援金率（令和8年4月分から） */
+export const CHILD_SUPPORT_RATE = 0.0023;
+/** 厚生年金保険料率（平成29年9月分から） */
+export const PENSION_RATE = 0.183;
+
+/** 都道府県支部ごとの健康保険料率（介護分を含まない） */
+export const KENPO_RATES: readonly { code: string; name: string; health: number }[] = [
+  { code: "01", name: "北海道", health: 0.1028 },
+  { code: "02", name: "青森県", health: 0.0985 },
+  { code: "03", name: "岩手県", health: 0.0951 },
+  { code: "04", name: "宮城県", health: 0.101 },
+  { code: "05", name: "秋田県", health: 0.1001 },
+  { code: "06", name: "山形県", health: 0.0975 },
+  { code: "07", name: "福島県", health: 0.095 },
+  { code: "08", name: "茨城県", health: 0.0952 },
+  { code: "09", name: "栃木県", health: 0.0982 },
+  { code: "10", name: "群馬県", health: 0.0968 },
+  { code: "11", name: "埼玉県", health: 0.0967 },
+  { code: "12", name: "千葉県", health: 0.0973 },
+  { code: "13", name: "東京都", health: 0.0985 },
+  { code: "14", name: "神奈川県", health: 0.0992 },
+  { code: "15", name: "新潟県", health: 0.0921 },
+  { code: "16", name: "富山県", health: 0.0959 },
+  { code: "17", name: "石川県", health: 0.097 },
+  { code: "18", name: "福井県", health: 0.0971 },
+  { code: "19", name: "山梨県", health: 0.0955 },
+  { code: "20", name: "長野県", health: 0.0963 },
+  { code: "21", name: "岐阜県", health: 0.098 },
+  { code: "22", name: "静岡県", health: 0.0961 },
+  { code: "23", name: "愛知県", health: 0.0993 },
+  { code: "24", name: "三重県", health: 0.0977 },
+  { code: "25", name: "滋賀県", health: 0.0988 },
+  { code: "26", name: "京都府", health: 0.0989 },
+  { code: "27", name: "大阪府", health: 0.1013 },
+  { code: "28", name: "兵庫県", health: 0.1012 },
+  { code: "29", name: "奈良県", health: 0.0991 },
+  { code: "30", name: "和歌山県", health: 0.1006 },
+  { code: "31", name: "鳥取県", health: 0.0986 },
+  { code: "32", name: "島根県", health: 0.0994 },
+  { code: "33", name: "岡山県", health: 0.1005 },
+  { code: "34", name: "広島県", health: 0.0978 },
+  { code: "35", name: "山口県", health: 0.1015 },
+  { code: "36", name: "徳島県", health: 0.1024 },
+  { code: "37", name: "香川県", health: 0.1002 },
+  { code: "38", name: "愛媛県", health: 0.0998 },
+  { code: "39", name: "高知県", health: 0.1005 },
+  { code: "40", name: "福岡県", health: 0.1011 },
+  { code: "41", name: "佐賀県", health: 0.1055 },
+  { code: "42", name: "長崎県", health: 0.1006 },
+  { code: "43", name: "熊本県", health: 0.1008 },
+  { code: "44", name: "大分県", health: 0.1008 },
+  { code: "45", name: "宮崎県", health: 0.0977 },
+  { code: "46", name: "鹿児島県", health: 0.1013 },
+  { code: "47", name: "沖縄県", health: 0.0944 },
+];
+
+/** 標準報酬月額の等級（lower 円以上。pension は厚生年金の等級にもあたるか） */
+export const GRADES: readonly { grade: string; monthly: number; lower: number; pension: boolean }[] = [
+  { grade: "1", monthly: 58000, lower: 0, pension: false },
+  { grade: "2", monthly: 68000, lower: 63000, pension: false },
+  { grade: "3", monthly: 78000, lower: 73000, pension: false },
+  { grade: "4(1)", monthly: 88000, lower: 83000, pension: true },
+  { grade: "5(2)", monthly: 98000, lower: 93000, pension: true },
+  { grade: "6(3)", monthly: 104000, lower: 101000, pension: true },
+  { grade: "7(4)", monthly: 110000, lower: 107000, pension: true },
+  { grade: "8(5)", monthly: 118000, lower: 114000, pension: true },
+  { grade: "9(6)", monthly: 126000, lower: 122000, pension: true },
+  { grade: "10(7)", monthly: 134000, lower: 130000, pension: true },
+  { grade: "11(8)", monthly: 142000, lower: 138000, pension: true },
+  { grade: "12(9)", monthly: 150000, lower: 146000, pension: true },
+  { grade: "13(10)", monthly: 160000, lower: 155000, pension: true },
+  { grade: "14(11)", monthly: 170000, lower: 165000, pension: true },
+  { grade: "15(12)", monthly: 180000, lower: 175000, pension: true },
+  { grade: "16(13)", monthly: 190000, lower: 185000, pension: true },
+  { grade: "17(14)", monthly: 200000, lower: 195000, pension: true },
+  { grade: "18(15)", monthly: 220000, lower: 210000, pension: true },
+  { grade: "19(16)", monthly: 240000, lower: 230000, pension: true },
+  { grade: "20(17)", monthly: 260000, lower: 250000, pension: true },
+  { grade: "21(18)", monthly: 280000, lower: 270000, pension: true },
+  { grade: "22(19)", monthly: 300000, lower: 290000, pension: true },
+  { grade: "23(20)", monthly: 320000, lower: 310000, pension: true },
+  { grade: "24(21)", monthly: 340000, lower: 330000, pension: true },
+  { grade: "25(22)", monthly: 360000, lower: 350000, pension: true },
+  { grade: "26(23)", monthly: 380000, lower: 370000, pension: true },
+  { grade: "27(24)", monthly: 410000, lower: 395000, pension: true },
+  { grade: "28(25)", monthly: 440000, lower: 425000, pension: true },
+  { grade: "29(26)", monthly: 470000, lower: 455000, pension: true },
+  { grade: "30(27)", monthly: 500000, lower: 485000, pension: true },
+  { grade: "31(28)", monthly: 530000, lower: 515000, pension: true },
+  { grade: "32(29)", monthly: 560000, lower: 545000, pension: true },
+  { grade: "33(30)", monthly: 590000, lower: 575000, pension: true },
+  { grade: "34(31)", monthly: 620000, lower: 605000, pension: true },
+  { grade: "35(32)", monthly: 650000, lower: 635000, pension: true },
+  { grade: "36", monthly: 680000, lower: 665000, pension: false },
+  { grade: "37", monthly: 710000, lower: 695000, pension: false },
+  { grade: "38", monthly: 750000, lower: 730000, pension: false },
+  { grade: "39", monthly: 790000, lower: 770000, pension: false },
+  { grade: "40", monthly: 830000, lower: 810000, pension: false },
+  { grade: "41", monthly: 880000, lower: 855000, pension: false },
+  { grade: "42", monthly: 930000, lower: 905000, pension: false },
+  { grade: "43", monthly: 980000, lower: 955000, pension: false },
+  { grade: "44", monthly: 1030000, lower: 1005000, pension: false },
+  { grade: "45", monthly: 1090000, lower: 1055000, pension: false },
+  { grade: "46", monthly: 1150000, lower: 1115000, pension: false },
+  { grade: "47", monthly: 1210000, lower: 1175000, pension: false },
+  { grade: "48", monthly: 1270000, lower: 1235000, pension: false },
+  { grade: "49", monthly: 1330000, lower: 1295000, pension: false },
+  { grade: "50", monthly: 1390000, lower: 1355000, pension: false },
+];
