@@ -217,3 +217,81 @@ export function KeikiMonthNote() {
     </EasyNote>
   );
 }
+
+/* ───────── 家計調査（生活費） ───────── */
+
+export function KakeiIntroNote({
+  monthLabel,
+  amount,
+  nominal,
+  real,
+}: {
+  monthLabel: string;
+  amount: string;
+  nominal: string;
+  real: string;
+}) {
+  return (
+    <EasyNote title="家計調査ってなに？">
+      <p>
+        国（総務省統計局）が、全国の約9千の家庭に<strong>家計簿</strong>をつけてもらい、毎月「何に、いくら使ったか」「収入はいくらか」をまとめた統計です。
+        このページの数字は、2人以上で暮らす家庭の<strong>1家庭あたりの平均</strong>です。
+      </p>
+      <p>
+        {monthLabel}に1家庭が生活に使ったお金（消費支出）は<strong>{amount}</strong>。1年前と比べて、使った金額そのもの（名目）は
+        <strong>{nominal}</strong>、物価の上がり分を差し引いた量（実質）は<strong>{real}</strong>でした。
+      </p>
+      <p>
+        たとえば、ものの値段が全体で3%上がったのに使ったお金が1%しか増えていなければ、
+        買った量は<strong>約2%減った</strong>ことになります。「実質」は、この「買った量」の変化を表す数字です。
+      </p>
+    </EasyNote>
+  );
+}
+
+export function KakeiYoyNote() {
+  return (
+    <EasyNote title="このグラフの見方">
+      <p>
+        棒は<strong>実質</strong>（物価の上がり分を除いた、買った量の変化）、線は<strong>名目</strong>（使った金額そのものの変化）です。どちらも、1年前の同じ月と比べた増え方です。
+      </p>
+      <p>
+        線が棒より上にあるほど、<strong>値上がりのせいで、同じ量を買うのにお金が多くかかっている</strong>ことを表します。
+        棒が0より下なら、1年前より買った量が減っています。
+      </p>
+      <p>家計調査は家庭の数が限られるので、月ごとに数字が大きく上下します。何か月か続けて見るのがおすすめです。</p>
+    </EasyNote>
+  );
+}
+
+export function KakeiIncomeNote() {
+  return (
+    <EasyNote title="収入と手取りの見方">
+      <p>
+        <strong>実収入</strong>は、給料やボーナス、年金などを合わせた家庭の収入です。そこから税金や社会保険料を引いた残りが<strong>可処分所得</strong>（いわゆる手取り）です。
+      </p>
+      <p>
+        ここでは働いている人がいる家庭（勤労者世帯）の数字を、物価の上がり分を除いた<strong>実質</strong>で見ています。
+        線が0より下なら、物価の上がり方に収入が追いついていないことになります。
+      </p>
+      <p>
+        <strong>平均消費性向</strong>は、手取りのうち生活に使った割合です。6月・12月はボーナスで手取りが増えるので、割合が大きく下がります。
+      </p>
+    </EasyNote>
+  );
+}
+
+export function KakeiMonthNote() {
+  return (
+    <EasyNote title="月を選んで、何にお金を使ったかを見よう">
+      <p>
+        生活に使ったお金を、食べ物・住まい・電気代などの<strong>10の種類</strong>に分けています。
+        「割合」は、使ったお金全体のうち、その種類が何%かです。
+      </p>
+      <p>
+        <strong>寄与度</strong>は、全体の増え方・減り方のうち、その種類がどれだけを動かしたかです。全部を足すと、全体の実質の増え方になります。
+        赤は全体を押し上げたもの、青は押し下げたものです。
+      </p>
+    </EasyNote>
+  );
+}

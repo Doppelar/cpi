@@ -2,7 +2,7 @@
  * 指数を見た感想（実感）のアンケート。質問の定義・入力チェック・集計（純粋関数）。
  */
 
-export type SurveyId = "cpi-national" | "cpi-tokyo" | "keiki";
+export type SurveyId = "cpi-national" | "cpi-tokyo" | "keiki" | "kakei";
 
 export type Question = {
   id: string;
@@ -94,10 +94,57 @@ const KEIKI_QUESTIONS: readonly Question[] = [
   },
 ];
 
+const KAKEI_QUESTIONS: readonly Question[] = [
+  {
+    id: "feel",
+    short: "あなたの家の支出",
+    label: "統計では、1世帯の消費支出は1年前より実質{value}。あなたの家の支出は？",
+    multiple: false,
+    options: ["増えた", "少し増えた", "変わらない", "少し減った", "減った", "わからない"],
+  },
+  {
+    id: "burden",
+    short: "負担が大きい支出",
+    label: "家計の中で、特に負担が重くなったと感じるものは？（いくつでも）",
+    multiple: true,
+    options: [
+      "食費",
+      "外食",
+      "電気・ガス・水道",
+      "家賃・住まい",
+      "車・ガソリン・交通",
+      "通信費",
+      "医療・介護",
+      "教育・子育て",
+      "趣味・旅行",
+      "税金・社会保険料",
+      "特にない",
+    ],
+  },
+  {
+    id: "save",
+    short: "工夫していること",
+    label: "家計で工夫していることは？（いくつでも）",
+    multiple: true,
+    options: [
+      "安い店・特売を選ぶ",
+      "量や回数を減らす",
+      "外食を減らす",
+      "電気などの使い方を見直す",
+      "旅行・趣味を控える",
+      "ポイント・キャッシュレスを使う",
+      "貯金を取り崩す",
+      "収入を増やす（副業・働く時間）",
+      "特にない",
+    ],
+  },
+];
+
 export const SURVEYS: Record<SurveyId, { title: string; questions: readonly Question[] }> = {
   "cpi-national": { title: "全国の消費者物価指数", questions: CPI_QUESTIONS },
   "cpi-tokyo": { title: "東京都区部の消費者物価指数", questions: CPI_QUESTIONS },
   keiki: { title: "景気動向指数", questions: KEIKI_QUESTIONS },
+  kakei: { title: "家計調査（生活費）", questions: KAKEI_QUESTIONS },
 };
 
 export const AGE_OPTIONS = [

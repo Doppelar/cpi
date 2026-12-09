@@ -28,6 +28,7 @@ const NAV = [
   { href: "/", label: "全国" },
   { href: "/tokyo", label: "東京都区部" },
   { href: "/keiki", label: "景気動向指数" },
+  { href: "/kakei", label: "生活費" },
   { href: "/about", label: "CPIとは" },
   { href: "/interview", label: "AIインタビュー" },
   { href: "/voices", label: "みんなの声" },
@@ -94,6 +95,18 @@ export default function RootLayout({
                 rel="noreferrer"
               >
                 https://www.esri.cao.go.jp/jp/stat/di/di.html
+              </a>
+              ）
+            </p>
+            <p>
+              生活費のページの出典：総務省統計局「家計調査（家計収支編）」（
+              <a
+                className="underline"
+                href="https://www.stat.go.jp/data/kakei/sokuhou/tsuki/index.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                https://www.stat.go.jp/data/kakei/sokuhou/tsuki/index.html
               </a>
               ）
             </p>

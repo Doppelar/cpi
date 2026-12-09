@@ -2,7 +2,7 @@
  * 指数についての AI インタビュー。テーマ・質問の流れ・AI への指示（純粋関数）。
  */
 
-export type InterviewTopic = "cpi-national" | "cpi-tokyo" | "keiki";
+export type InterviewTopic = "cpi-national" | "cpi-tokyo" | "keiki" | "kakei";
 
 export const INTERVIEW_TOPICS: Record<
   InterviewTopic,
@@ -42,6 +42,18 @@ export const INTERVIEW_TOPICS: Record<
       "お店や街のにぎわい、人の動きで感じることはありますか？",
       "これから半年くらいの景気は、どうなると思いますか？その理由も教えてください。",
       "景気について、国や政治に期待することはありますか？",
+    ],
+  },
+  kakei: {
+    label: "家計調査（生活費の実感）",
+    short: "生活費",
+    path: "/kakei",
+    questions: [
+      "この1年で、あなたの家の生活費は増えましたか、減りましたか？一番変わったのは何の支出ですか？",
+      "統計の「1世帯の支出」と比べて、あなたの実感はどうですか？",
+      "値上がりに合わせて、買う量を減らしたり、我慢したりしているものはありますか？",
+      "収入（給料や年金など）の増え方と比べて、生活費の増え方をどう感じますか？（答えにくければ飛ばして大丈夫です）",
+      "暮らしの費用について、国や政治に期待することはありますか？",
     ],
   },
 };

@@ -33,7 +33,7 @@ export function pairQuestionsAndAnswers(transcript: readonly Line[]): QAPair[] {
 }
 
 export type VoiceType = "all" | "feedback" | "impressions" | "interviews";
-export type VoiceTopic = "all" | "cpi-national" | "cpi-tokyo" | "keiki" | "other";
+export type VoiceTopic = "all" | "cpi-national" | "cpi-tokyo" | "keiki" | "kakei" | "other";
 
 export const VOICE_TYPES: readonly { id: VoiceType; label: string }[] = [
   { id: "all", label: "すべて" },
@@ -47,6 +47,7 @@ export const VOICE_TOPICS: readonly { id: VoiceTopic; label: string }[] = [
   { id: "cpi-national", label: "物価（全国）" },
   { id: "cpi-tokyo", label: "物価（東京都区部）" },
   { id: "keiki", label: "景気" },
+  { id: "kakei", label: "生活費" },
   { id: "other", label: "サイト全体・その他" },
 ];
 
@@ -55,6 +56,7 @@ export function feedbackTopicId(topic: string): Exclude<VoiceTopic, "all"> {
   if (topic.includes("全国")) return "cpi-national";
   if (topic.includes("東京")) return "cpi-tokyo";
   if (topic.includes("景気")) return "keiki";
+  if (topic.includes("家計") || topic.includes("生活費")) return "kakei";
   return "other";
 }
 

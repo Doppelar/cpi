@@ -6,6 +6,7 @@ export const PUBLIC_PAGES = [
   { path: "/", priority: 1 },
   { path: "/tokyo", priority: 0.9 },
   { path: "/keiki", priority: 0.9 },
+  { path: "/kakei", priority: 0.9 },
   { path: "/about", priority: 0.8 },
   { path: "/voices", priority: 0.6 },
   { path: "/interview", priority: 0.5 },

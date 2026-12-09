@@ -8,6 +8,20 @@ import {
   getWatchSeries,
 } from "@/lib/cpi/queries";
 import { HEADLINE_CODES, WATCH_NAMES } from "@/lib/cpi/types";
+import {
+  buildChartRows,
+  findItem,
+  formatYen,
+  groupByMonth,
+  topMovers as kakeiMovers,
+} from "@/lib/kakei/chart-data";
+import { CATEGORY_CODES, table1Name } from "@/lib/kakei/parse";
+import {
+  getKakeiItemMonths,
+  getKakeiItems,
+  getKakeiMonthly,
+  getKakeiSummary,
+} from "@/lib/kakei/queries";
 import { buildCiRows } from "@/lib/keiki/chart-data";
 import { getJudgments, getKeikiComponents, getKeikiMonthly } from "@/lib/keiki/queries";
 import type { InterviewTopic } from "./topics";
@@ -85,7 +99,46 @@ async function keikiContext(): Promise<InterviewContext> {
   };
 }
 
+async function kakeiContext(): Promise<InterviewContext> {
+  const [monthly, itemMonths, summary] = await Promise.all([
+    getKakeiMonthly(),
+    getKakeiItemMonths(),
+    getKakeiSummary(),
+  ]);
+  const months = groupByMonth(monthly);
+  const latest = months[months.length - 1];
+  if (!latest) return { headline: "", data: "データを準備中です。" };
+  const row = buildChartRows([latest], summary)[0];
+  const itemsYm = itemMonths[itemMonths.length - 1];
+  const items = itemsYm ? await getKakeiItems(itemsYm) : [];
+  const { up, down } = kakeiMovers(items, "all", 4);
+  const engel = findItem(items, "エンゲル係数")?.values.all.amount;
+  const categories = CATEGORY_CODES.map((code) => {
+    const value = latest.get(code);
+    return `${table1Name(code)} ${formatYen(value?.amount ?? null)}（実質 ${formatSigned(value?.realYoy ?? null)}）`;
+  });
+  return {
+    headline: `${formatMonth(latest.ym)}の1世帯（二人以上の世帯）の消費支出は${formatYen(row.consumption)}で、物価の上がり分を除いた実質では1年前より${formatSigned(row.realYoy)}でした。`,
+    data: [
+      `- 最新：${formatMonth(latest.ym)}分（総務省統計局「家計調査」、二人以上の世帯の1世帯あたり1か月）`,
+      `- 消費支出 ${formatYen(row.consumption)}、前年同月比 名目 ${formatSigned(row.nominalYoy)}、実質 ${formatSigned(row.realYoy)}（実質は物価の上がり分を除いた、買った量の変化の目安）`,
+      row.saMom != null
+        ? `- 季節の動きを除いた前月比（実質）${formatSigned(row.saMom)}、実質の前年同月比の3か月平均 ${formatSigned(row.realMa3)}`
+        : "",
+      `- 10大費目：${categories.join("、")}`,
+      `- 勤労者世帯：実収入 ${formatYen(latest.get("income")?.amount ?? null)}（実質 ${formatSigned(row.incomeReal)}）、可処分所得（手取り） ${formatYen(latest.get("disposable")?.amount ?? null)}（実質 ${formatSigned(row.disposableReal)}）、平均消費性向 ${row.propensity ?? "—"}%`,
+      engel != null ? `- エンゲル係数（消費支出に占める食料の割合） ${engel}%` : "",
+      up.length ? `- 支出を押し上げた項目：${up.map((m) => `${m.name}（実質 ${formatSigned(m.rate)}）`).join("、")}` : "",
+      down.length ? `- 支出を押し下げた項目：${down.map((m) => `${m.name}（実質 ${formatSigned(m.rate)}）`).join("、")}` : "",
+      "- 家計調査は約9千世帯の家計簿の平均で、月ごとのぶれが大きい統計です。",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
 export async function getInterviewContext(topic: InterviewTopic): Promise<InterviewContext> {
   if (topic === "keiki") return keikiContext();
+  if (topic === "kakei") return kakeiContext();
   return cpiContext(topic === "cpi-tokyo" ? "tokyo" : "national");
 }

@@ -40,6 +40,7 @@ const TOPIC_LABEL: Record<Exclude<VoiceTopic, "all">, string> = {
   "cpi-national": "物価（全国）",
   "cpi-tokyo": "物価（東京都区部）",
   keiki: "景気",
+  kakei: "生活費",
   other: "サイト全体・その他",
 };
 
