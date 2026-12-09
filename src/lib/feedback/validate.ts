@@ -9,6 +9,7 @@ export const FEEDBACK_TOPICS = [
   "最低賃金",
   "指標の比較",
   "手取りシミュレーション",
+  "雇用",
   "サイト全体・その他",
 ] as const;
 
@@ -89,6 +90,7 @@ export function topicFromPath(path: string | undefined): FeedbackInput["topic"] 
   if (path?.startsWith("/saiteichingin")) return "最低賃金";
   if (path?.startsWith("/hikaku")) return "指標の比較";
   if (path?.startsWith("/tedori")) return "手取りシミュレーション";
+  if (path?.startsWith("/koyou")) return "雇用";
   if (path === "/" || path?.startsWith("/?")) return "消費者物価指数（全国）";
   return "サイト全体・その他";
 }

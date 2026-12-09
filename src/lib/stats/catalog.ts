@@ -143,7 +143,40 @@ const minwageIndicators: Indicator[] = [
   },
 ];
 
-export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators];
+const LFS = {
+  category: "labor" as const,
+  frequency: "monthly" as const,
+  real: null,
+  seasonallyAdjusted: true,
+  source: "総務省統計局「労働力調査（基本集計）」長期時系列データ",
+  sourceUrl: "https://www.stat.go.jp/data/roudou/longtime/03roudou.html",
+  update: "毎月末ごろに前月分。季節調整値は毎年1月分の公表時に過去にさかのぼって改定される",
+};
+const JOBS = {
+  category: "labor" as const,
+  frequency: "monthly" as const,
+  real: null,
+  seasonallyAdjusted: true,
+  source: "厚生労働省「一般職業紹介状況（職業安定業務統計）」",
+  sourceUrl: "https://www.mhlw.go.jp/toukei/list/114-1.html",
+  update: "毎月末ごろに前月分。季節調整値は毎年1月分の公表時に改定される",
+};
+
+/** 内訳（dimension）は "" が男女計、"male"・"female" が男女別 */
+const laborIndicators: Indicator[] = [
+  { ...LFS, id: "labor.labourForce", name: "労働力人口", unit: "万人", kind: "level", table: "長期時系列表1 a-1", definition: "15歳以上で、働いている人と、仕事を探している人の合計" },
+  { ...LFS, id: "labor.employed", name: "就業者", unit: "万人", kind: "level", table: "長期時系列表1 a-1", definition: "調査期間中に少しでも収入になる仕事をした人（休業者を含む）" },
+  { ...LFS, id: "labor.employees", name: "雇用者", unit: "万人", kind: "level", table: "長期時系列表1 a-1", definition: "会社や団体などに雇われている人（役員を含む）" },
+  { ...LFS, id: "labor.unemployed", name: "完全失業者", unit: "万人", kind: "level", table: "長期時系列表1 a-1", definition: "仕事がなく、仕事を探していて、すぐに働ける人" },
+  { ...LFS, id: "labor.notInLabourForce", name: "非労働力人口", unit: "万人", kind: "level", table: "長期時系列表1 a-1", definition: "15歳以上で、働いておらず仕事も探していない人（学生・家事・高齢者など）" },
+  { ...LFS, id: "labor.unemploymentRate", name: "完全失業率", unit: "%", kind: "rate", table: "長期時系列表1 a-1", definition: "労働力人口に占める完全失業者の割合" },
+  { ...LFS, id: "labor.regular", name: "正規の職員・従業員", unit: "万人", kind: "level", table: "長期時系列表1 a-4", definition: "勤め先で「正規の職員・従業員」と呼ばれている人（役員を除く雇用者）" },
+  { ...LFS, id: "labor.nonRegular", name: "非正規の職員・従業員", unit: "万人", kind: "level", table: "長期時系列表1 a-4", definition: "パート・アルバイト・派遣社員・契約社員・嘱託など" },
+  { ...JOBS, id: "labor.jobsRatio", name: "有効求人倍率", unit: "倍", kind: "rate", table: "第3表・第11表（季節調整値、パートタイムを含む一般）", definition: "ハローワークの有効求人数を有効求職者数で割ったもの。内訳は都道府県コード（受理地別）" },
+  { ...JOBS, id: "labor.newJobsRatio", name: "新規求人倍率", unit: "倍", kind: "rate", table: "第2表（季節調整値、パートタイムを含む一般）", definition: "その月の新規求人数を新規求職申込件数で割ったもの" },
+];
+
+export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators, ...laborIndicators];
 
 const byId = new Map(INDICATORS.map((indicator) => [indicator.id, indicator]));
 
