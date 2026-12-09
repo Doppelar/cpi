@@ -176,7 +176,27 @@ const laborIndicators: Indicator[] = [
   { ...JOBS, id: "labor.newJobsRatio", name: "新規求人倍率", unit: "倍", kind: "rate", table: "第2表（季節調整値、パートタイムを含む一般）", definition: "その月の新規求人数を新規求職申込件数で割ったもの" },
 ];
 
-export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators, ...laborIndicators];
+const QE = {
+  category: "gdp" as const,
+  frequency: "quarterly" as const,
+  source: "内閣府経済社会総合研究所「四半期別GDP速報」",
+  sourceUrl: "https://www.esri.cao.go.jp/jp/sna/sokuhou/sokuhou_top.html",
+  update: "四半期ごとに1次速報と2次速報。季節調整は毎回かけ直すため、1994年までさかのぼって改定される。期間は 2026Q3 = 2026年7-9月期",
+};
+const QE_NOTE = "内訳（dimension）は需要項目（\"\" は国内総生産、consumption・capex・netExports など）";
+
+const gdpIndicators: Indicator[] = [
+  { ...QE, id: "gdp.nominal", name: "名目GDP（季節調整値・年率換算）", unit: "10億円", kind: "level", real: false, seasonallyAdjusted: true, table: "名目季節調整系列（gaku-mk）", definition: `その期の値を1年分に換算した額。${QE_NOTE}` },
+  { ...QE, id: "gdp.real", name: "実質GDP（季節調整値・年率換算）", unit: "10億円（2020暦年連鎖価格）", kind: "level", real: true, seasonallyAdjusted: true, table: "実質季節調整系列（gaku-jk）", definition: `物価の動きを除いた額。${QE_NOTE}` },
+  { ...QE, id: "gdp.real_qoq", name: "実質GDP成長率（前期比）", unit: "%", kind: "rate", real: true, seasonallyAdjusted: true, table: "実質季節調整系列 前期比（ritu-jk）", definition: QE_NOTE },
+  { ...QE, id: "gdp.real_annualized", name: "実質GDP成長率（前期比年率）", unit: "%", kind: "rate", real: true, seasonallyAdjusted: true, table: "実質季節調整系列 年率（nritu-jk）", definition: `前期比のペースが1年続いた場合の伸び（(当期÷前期)の4乗−1）。${QE_NOTE}` },
+  { ...QE, id: "gdp.contrib", name: "実質GDP成長率への寄与度（前期比）", unit: "%ポイント", kind: "rate", real: true, seasonallyAdjusted: true, table: "実質季節調整系列 寄与度（kiyo-jk）", definition: `前期比の伸びのうち、それぞれの需要項目が押し上げ・押し下げた分。${QE_NOTE}` },
+  { ...QE, id: "gdp.real_yoy", name: "実質GDP（前年同期比）", unit: "%", kind: "yoy", real: true, seasonallyAdjusted: false, table: "実質原系列 前年同期比（ritu-jg）", definition: QE_NOTE },
+  { ...QE, id: "gdp.nominal_yoy", name: "名目GDP（前年同期比）", unit: "%", kind: "yoy", real: false, seasonallyAdjusted: false, table: "名目原系列 前年同期比（ritu-mg）", definition: QE_NOTE },
+  { ...QE, id: "gdp.deflator_yoy", name: "GDPデフレーター（前年同期比）", unit: "%", kind: "yoy", real: null, seasonallyAdjusted: false, table: "四半期デフレーター原系列 前年同期比（rdef-qg）", definition: `名目GDP÷実質GDPで表される、国内で生産されたもの全体の物価の動き。${QE_NOTE}` },
+];
+
+export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators, ...laborIndicators, ...gdpIndicators];
 
 const byId = new Map(INDICATORS.map((indicator) => [indicator.id, indicator]));
 

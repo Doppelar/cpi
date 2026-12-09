@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMonth, formatMonthShort } from "@/lib/cpi/areas";
+import { formatQuarter } from "@/lib/gdp/parse";
 import { availableRanges, type LongRangeId, longRangeStart } from "@/lib/stats/range";
 import { ChartFrame } from "./chart-frame";
 import { LegendChip, RangeToggle } from "./chart-parts";
@@ -32,6 +33,7 @@ export function IndicatorChart({
   reference,
   csvName,
   defaultRange = "10y",
+  quarterly = false,
 }: {
   title: string;
   description: React.ReactNode;
@@ -42,7 +44,11 @@ export function IndicatorChart({
   reference?: number;
   csvName: string;
   defaultRange?: LongRangeId;
+  /** 四半期（ym は四半期の最後の月）として表示する */
+  quarterly?: boolean;
 }) {
+  const label = quarterly ? formatQuarter : formatMonth;
+  const tick = quarterly ? (ym: number) => `${String(Math.floor(ym / 100)).slice(2)}Q${(ym % 100) / 3}` : formatMonthShort;
   const all = series.flatMap((s) => s.points.map((p) => p.ym));
   const first = all.length ? Math.min(...all) : 0;
   const latest = all.length ? Math.max(...all) : 0;
@@ -71,8 +77,8 @@ export function IndicatorChart({
           <RangeToggle value={range} onChange={setRange} options={ranges} />
           <CsvButton
             filename={`${csvName}.csv`}
-            headers={["年月", ...series.map((s) => `${s.label}(${unit})`)]}
-            rows={rows.map((row) => [formatMonth(Number(row.ym)), ...series.map((s) => row[s.key])])}
+            headers={[quarterly ? "四半期" : "年月", ...series.map((s) => `${s.label}(${unit})`)]}
+            rows={rows.map((row) => [label(Number(row.ym)), ...series.map((s) => row[s.key])])}
           />
         </div>
       </div>
@@ -86,7 +92,7 @@ export function IndicatorChart({
         {({ width, height }) => (
           <LineChart width={width} height={height} data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--grid)" />
-            <XAxis dataKey="ym" tickFormatter={formatMonthShort} tickLine={false} axisLine={{ stroke: "var(--axis)" }} minTickGap={24} />
+            <XAxis dataKey="ym" tickFormatter={tick} tickLine={false} axisLine={{ stroke: "var(--axis)" }} minTickGap={24} />
             <YAxis
               tickLine={false}
               axisLine={false}
@@ -96,12 +102,12 @@ export function IndicatorChart({
             />
             {reference != null && <ReferenceLine y={reference} stroke="var(--axis)" strokeDasharray="4 3" />}
             <Tooltip
-              content={({ active, payload, label }) => {
+              content={({ active, payload, label: tooltipLabel }) => {
                 if (!active || !payload?.length) return null;
                 const row = payload[0].payload as Record<string, number | null>;
                 return (
                   <div className="rounded-lg border border-line bg-card px-3 py-2 text-sm shadow">
-                    <p className="font-semibold">{formatMonth(Number(label))}</p>
+                    <p className="font-semibold">{label(Number(tooltipLabel))}</p>
                     {series.map((s) => (
                       <p key={s.key} className="tabular flex items-center gap-2">
                         <span className="inline-block h-0.5 w-3" style={{ background: s.color }} />
@@ -121,8 +127,8 @@ export function IndicatorChart({
       </ChartFrame>
       <DataTable
         caption={title}
-        headers={["年月", ...series.map((s) => s.label)]}
-        rows={[...rows].reverse().slice(0, 120).map((row) => [formatMonth(Number(row.ym)), ...series.map((s) => fmt(row[s.key]))])}
+        headers={[quarterly ? "四半期" : "年月", ...series.map((s) => s.label)]}
+        rows={[...rows].reverse().slice(0, 120).map((row) => [label(Number(row.ym)), ...series.map((s) => fmt(row[s.key]))])}
       />
     </div>
   );

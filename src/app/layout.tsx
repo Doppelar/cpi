@@ -27,6 +27,7 @@ export const metadata: Metadata = {
 const NAV = [
   { href: "/", label: "全国" },
   { href: "/tokyo", label: "東京都区部" },
+  { href: "/gdp", label: "GDP" },
   { href: "/keiki", label: "景気動向指数" },
   { href: "/kakei", label: "生活費" },
   { href: "/chingin", label: "賃金" },
