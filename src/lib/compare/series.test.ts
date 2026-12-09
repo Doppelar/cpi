@@ -50,3 +50,20 @@ describe("rebaseToCommonStart", () => {
     expect(rebaseToCommonStart({ a: [{ ym: 1, value: 1 }], b: [{ ym: 2, value: 1 }] }, ["a", "b"])).toBeNull();
   });
 });
+
+describe("yoyFromLevels", () => {
+  it("1年前の同じ月（四半期）と比べた変化率（%）", async () => {
+    const { yoyFromLevels } = await import("./series");
+    const points = [
+      { ym: 202506, value: 100 },
+      { ym: 202509, value: 200 },
+      { ym: 202606, value: 105 },
+      { ym: 202609, value: 190 },
+      { ym: 202612, value: 1 },
+    ];
+    expect(yoyFromLevels(points)).toEqual([
+      { ym: 202606, value: 5 },
+      { ym: 202609, value: -5 },
+    ]);
+  });
+});
