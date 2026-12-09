@@ -117,7 +117,33 @@ function maikinIndicators(): Indicator[] {
   return list;
 }
 
-export const INDICATORS: readonly Indicator[] = [...maikinIndicators()];
+const MINWAGE = {
+  category: "wages" as const,
+  frequency: "annual" as const,
+  real: false,
+  seasonallyAdjusted: false,
+  source: "厚生労働省「地域別最低賃金の全国一覧」",
+  sourceUrl: "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/",
+  table: "平成14年度から令和8年度までの地域別最低賃金改定状況",
+  update: "毎年度の改定（多くは10月ごろ発効）ごと。期間は年度（FY2026 = 令和8年度）",
+};
+
+const minwageIndicators: Indicator[] = [
+  {
+    ...MINWAGE, id: "minwage.amount", name: "地域別最低賃金（時間額）", unit: "円", kind: "level",
+    definition: "都道府県ごとに決められた、使用者が支払わなければならない最低の時給。内訳（dimension）は都道府県コード",
+  },
+  {
+    ...MINWAGE, id: "minwage.effective", name: "地域別最低賃金の発効日", unit: "YYYYMMDD", kind: "level",
+    definition: "その年度の最低賃金が効力を持ち始めた日",
+  },
+  {
+    ...MINWAGE, id: "minwage.national_weighted", name: "全国加重平均額（公表値）", unit: "円", kind: "level",
+    definition: "厚生労働省が公表する、都道府県の最低賃金を労働者数で重みづけした全国平均",
+  },
+];
+
+export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators];
 
 const byId = new Map(INDICATORS.map((indicator) => [indicator.id, indicator]));
 

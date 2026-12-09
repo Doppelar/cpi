@@ -30,6 +30,7 @@ const NAV = [
   { href: "/keiki", label: "景気動向指数" },
   { href: "/kakei", label: "生活費" },
   { href: "/chingin", label: "賃金" },
+  { href: "/saiteichingin", label: "最低賃金" },
   { href: "/about", label: "CPIとは" },
   { href: "/interview", label: "AIインタビュー" },
   { href: "/voices", label: "みんなの声" },
@@ -120,6 +121,18 @@ export default function RootLayout({
                 rel="noreferrer"
               >
                 https://www.mhlw.go.jp/toukei/list/30-1a.html
+              </a>
+              ）
+            </p>
+            <p>
+              最低賃金のページの出典：厚生労働省「地域別最低賃金の全国一覧」（
+              <a
+                className="underline"
+                href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/
               </a>
               ）
             </p>
