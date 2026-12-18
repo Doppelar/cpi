@@ -4,6 +4,7 @@ import { AREA_IDS } from "@/lib/cpi/areas";
 import { importArea } from "@/lib/cpi/import";
 import { CPI_CACHE_TAG } from "@/lib/cpi/queries";
 import { importChingin } from "@/lib/chingin/import";
+import { importLongSeries } from "@/lib/chingin/long-import";
 import { importKakei } from "@/lib/kakei/import";
 import { importGdp } from "@/lib/gdp/import";
 import { importKinyu } from "@/lib/kinyu/import";
@@ -55,13 +56,14 @@ export async function GET(request: NextRequest) {
     revalidateTag(KAKEI_CACHE_TAG);
   }
   const chingin = await attempt("chingin", () => importChingin({ force }));
+  const chinginLong = await attempt("chinginLong", () => importLongSeries({ force }));
   const minwage = await attempt("minwage", () => importMinWage({ force }));
   const koyou = await attempt("koyou", () => importKoyou({ force }));
   const gdp = await attempt("gdp", () => importGdp({ force }));
   const kinyu = await attempt("kinyu", () => importKinyu({ force }));
-  if ([chingin, minwage, koyou, gdp, kinyu].some((result) => result?.status === "imported")) {
+  if ([chingin, chinginLong, minwage, koyou, gdp, kinyu].some((result) => result?.status === "imported")) {
     revalidateTag(STATS_CACHE_TAG);
   }
   const failed = Object.keys(errors).length > 0;
-  return NextResponse.json({ results, keiki, kakei, chingin, minwage, koyou, gdp, kinyu, errors }, { status: failed ? 500 : 200 });
+  return NextResponse.json({ results, keiki, kakei, chingin, chinginLong, minwage, koyou, gdp, kinyu, errors }, { status: failed ? 500 : 200 });
 }

@@ -239,7 +239,44 @@ const financeIndicators: Indicator[] = [
   { ...MOF_JGB, id: "fin.jgb_daily", name: "国債利回り（日次）", unit: "%", kind: "rate", frequency: "monthly", definition: "期間は日付。内訳は年限。直近2年分だけ保存" },
 ];
 
-export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...minwageIndicators, ...laborIndicators, ...gdpIndicators, ...financeIndicators];
+/** 毎月勤労統計調査の長期時系列表・累積データ（e-Stat）と、消費者物価指数の長期時系列（e-Stat）からだけ入る指標 */
+const ESTAT_MAIKIN_LONG = "https://www.e-stat.go.jp/stat-search/files?page=1&toukei=00450071&tstat=000001011791&cycle=0&tclass1=000001035519&tclass2=000001144287&layout=datalist&tclass3val=0";
+export const CPI_LONG_URL = "https://www.e-stat.go.jp/stat-search/files?page=1&layout=datalist&toukei=00200573&tstat=000001243876&tclass1=000001243880&tclass2val=0&cycle=0&tclass2=000001243881&tclass3=000001243883&tclass4=000001243886&tclass5val=0";
+const CPI_LONG = {
+  category: "prices" as const,
+  frequency: "monthly" as const,
+  seasonallyAdjusted: false,
+  real: null,
+  source: "総務省統計局「消費者物価指数」2025年基準 長期時系列データ（全国）",
+  sourceUrl: CPI_LONG_URL,
+  update: "毎月下旬に前月分を公表（e-Stat の長期時系列データは公表日に更新）",
+};
+const longIndicators: Indicator[] = [
+  {
+    ...MAIKIN, id: "wage.total.all.real_index", name: "実質賃金指数（現金給与総額）", unit: "2020年=100",
+    kind: "index", real: true, baseYear: 2020, sourceUrl: ESTAT_MAIKIN_LONG,
+    table: "長期時系列表 表番号25-1 実質賃金（現金給与総額）指数－消費者物価指数（持家の帰属家賃を除く総合）による",
+    definition: "現金給与総額指数を消費者物価指数（持家の帰属家賃を除く総合、2020年基準）で割ったもの。厚生労働省の公表値",
+  },
+  {
+    ...CPI_LONG, id: "cpi.all.index", name: "消費者物価指数（総合）", unit: "2025年=100", kind: "index", baseYear: 2025,
+    table: "中分類指数（月次・年平均）", definition: "全国の消費者物価指数の総合",
+  },
+  {
+    ...CPI_LONG, id: "cpi.all.yoy", name: "消費者物価指数（総合）・前年同月比", unit: "%", kind: "yoy",
+    table: "中分類指数 前年同月比・前年比", definition: "全国の消費者物価指数の総合の前年同月比（年は前年比）。総務省の公表値",
+  },
+  {
+    ...CPI_LONG, id: "cpi.ex_imputed.index", name: "消費者物価指数（持家の帰属家賃を除く総合）", unit: "2025年=100", kind: "index", baseYear: 2025,
+    table: "中分類指数（月次・年平均）", definition: "実際に支払いが発生しない持家の帰属家賃を除いた総合。毎月勤労統計の実質賃金に使われる系列（ただし実質賃金は2020年基準）",
+  },
+  {
+    ...CPI_LONG, id: "cpi.ex_imputed.yoy", name: "消費者物価指数（持家の帰属家賃を除く総合）・前年同月比", unit: "%", kind: "yoy",
+    table: "中分類指数 前年同月比・前年比", definition: "持家の帰属家賃を除く総合の前年同月比（年は前年比）。総務省の公表値",
+  },
+];
+
+export const INDICATORS: readonly Indicator[] = [...maikinIndicators(), ...longIndicators, ...minwageIndicators, ...laborIndicators, ...gdpIndicators, ...financeIndicators];
 
 const byId = new Map(INDICATORS.map((indicator) => [indicator.id, indicator]));
 

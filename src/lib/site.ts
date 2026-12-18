@@ -8,6 +8,7 @@ export const PUBLIC_PAGES = [
   { path: "/keiki", priority: 0.9 },
   { path: "/kakei", priority: 0.9 },
   { path: "/chingin", priority: 0.9 },
+  { path: "/chingin/bukka", priority: 0.9 },
   { path: "/saiteichingin", priority: 0.8 },
   { path: "/koyou", priority: 0.8 },
   { path: "/gdp", priority: 0.8 },

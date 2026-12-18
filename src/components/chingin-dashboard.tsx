@@ -7,6 +7,7 @@ import { getLastImport, getStatValues } from "@/lib/stats/queries";
 import { ymToPeriod } from "@/lib/stats/period";
 import { type ChinginChartData, ChinginCharts } from "./chingin-charts";
 import { CsvButton } from "./csv-button";
+import Link from "next/link";
 import { FeedbackLink } from "./feedback-link";
 
 const yen = (value: number | null | undefined) => (value == null ? "—" : `${Math.round(value).toLocaleString("ja-JP")}円`);
@@ -80,6 +81,11 @@ export async function ChinginDashboard() {
         </div>
         <p className="text-sm text-ink-2">
           働く人1人あたりの1か月の給与と労働時間です。「実質」は、物価の上がり分を除いた「その給料で買える量」の変化です。
+        </p>
+        <p className="text-sm">
+          <Link href="/chingin/bukka" className="font-semibold underline">
+            1990年からの賃金の推移と、物価（消費者物価指数）との比較を見る →
+          </Link>
         </p>
 
         <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
