@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { fetchItemsWindow, fetchRetailItemAllAreas, fetchRetailSeries } from "./estat";
+import { fetchItemsAtMonths, fetchItemsWindow, fetchRetailItemAllAreas, fetchRetailSeries } from "./estat";
 import { importRetail } from "./import";
 import type { RetailMeta, RetailPoint } from "./parse";
 import { addMonths } from "./reflection";
@@ -214,6 +214,89 @@ export async function getFoodData(meta: RetailMeta, areaCode: string, itemCodes:
     const stored = await readFoodWindow(meta.statsDataId, areaCode).catch(() => null);
     if (stored && isPacked(stored.data)) {
       return { data: unpack(stored.data), fetchedAt: stored.fetchedAt, stale: true, error: message };
+    }
+    return { data: {}, fetchedAt: null, stale: false, error: message };
+  }
+}
+
+/** 地図用の保存の形: 月の並びと、都市 → 品目 → [価格, 単位] の並び（月の並びにそろえる） */
+type PackedRegional = { yms: number[]; data: Record<string, Record<string, [number | null, string][]>> };
+
+const REGIONAL_KEY = "regional:capitals";
+
+function isPackedRegional(data: unknown, yms: readonly number[]): data is PackedRegional {
+  if (data == null || typeof data !== "object") return false;
+  const packed = data as Partial<PackedRegional>;
+  return Array.isArray(packed.yms) && packed.yms.join() === yms.join() && packed.data != null;
+}
+
+function unpackRegional(packed: PackedRegional): Record<string, Record<string, RetailPoint[]>> {
+  return Object.fromEntries(
+    Object.entries(packed.data).map(([area, items]) => [
+      area,
+      Object.fromEntries(
+        Object.entries(items).map(([item, values]) => [
+          item,
+          values.flatMap(([value, unit], index) =>
+            value == null ? [] : [{ ym: packed.yms[index], value, mark: null, note: null, unit }]
+          ),
+        ])
+      ),
+    ])
+  );
+}
+
+/**
+ * 地図用: 都道府県庁所在市の、飲食料品の全品目について、指定した月だけの価格。
+ * 統計表が更新されていたら取り直す。失敗はキャッシュしない。
+ */
+const loadRegionalData = unstable_cache(
+  async (statsDataId: string, updatedDate: string, itemCodes: string[], areaCodes: string[], yms: number[]) => {
+    const { meta } = await getRetailMeta();
+    const stored = await readFoodWindow(statsDataId, REGIONAL_KEY);
+    if (stored && stored.updatedDate === updatedDate && isPackedRegional(stored.data, yms)) {
+      return { fetchedAt: stored.fetchedAt, packed: stored.data };
+    }
+    const fetched = await fetchItemsAtMonths(meta, itemCodes, areaCodes, yms);
+    const packed: PackedRegional = { yms, data: {} };
+    for (const [area, byItem] of fetched) {
+      packed.data[area] = {};
+      for (const [item, points] of byItem) {
+        packed.data[area][item] = yms.map((ym) => {
+          const point = points.find((entry) => entry.ym === ym);
+          return [point?.value ?? null, point?.unit ?? ""];
+        });
+      }
+    }
+    const fetchedAt = await writeFoodWindow(statsDataId, REGIONAL_KEY, Math.min(...yms), Math.max(...yms), updatedDate, packed);
+    return { fetchedAt, packed };
+  },
+  ["retail-regional-data"],
+  { revalidate: 86400, tags: [RETAIL_CACHE_TAG] }
+);
+
+export type RegionalDataResult = {
+  data: Record<string, Record<string, RetailPoint[]>>;
+  fetchedAt: string | null;
+  stale: boolean;
+  error: string | null;
+};
+
+export async function getRegionalData(
+  meta: RetailMeta,
+  itemCodes: string[],
+  areaCodes: string[],
+  yms: number[]
+): Promise<RegionalDataResult> {
+  try {
+    const result = await loadRegionalData(meta.statsDataId, meta.updatedDate, itemCodes, areaCodes, yms);
+    return { data: unpackRegional(result.packed), fetchedAt: result.fetchedAt, stale: false, error: null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "価格を取得できませんでした";
+    console.error("小売物価（地図用）の取得に失敗しました", { message });
+    const stored = await readFoodWindow(meta.statsDataId, REGIONAL_KEY).catch(() => null);
+    if (stored && stored.data && typeof stored.data === "object" && "yms" in (stored.data as object)) {
+      return { data: unpackRegional(stored.data as PackedRegional), fetchedAt: stored.fetchedAt, stale: true, error: message };
     }
     return { data: {}, fetchedAt: null, stale: false, error: message };
   }

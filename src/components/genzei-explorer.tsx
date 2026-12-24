@@ -14,6 +14,8 @@ import { FOOD_CUT } from "@/lib/retail/policy";
 import { type IndexPoint, overall, type OverallItemInput } from "@/lib/retail/overall";
 import { GenzeiChart } from "./genzei-chart";
 import { GenzeiOverall } from "./genzei-overall";
+import { GenzeiRegional, type RegionalView } from "./genzei-regional";
+import type { RegionalSpan } from "@/lib/retail/regional";
 import { DataTable } from "./trend-charts";
 
 export type GenzeiQuery = {
@@ -44,6 +46,7 @@ type Source = {
   metaFetchedAt: string;
   seriesFetchedAt: string | null;
   overallFetchedAt: string | null;
+  regionalFetchedAt: string | null;
   brandFetchedAt: string | null;
   itemListUrl: string | null;
   dbviewUrl: string;
@@ -91,6 +94,9 @@ export function GenzeiExplorer({
   source,
   overallItems,
   historyIndex,
+  regionalViews,
+  regionalError,
+  regionalStale,
   overallError,
   overallStale,
   seriesError,
@@ -110,6 +116,9 @@ export function GenzeiExplorer({
   source: Source;
   overallItems: OverallItemInput[];
   historyIndex: IndexPoint[];
+  regionalViews: Record<RegionalSpan, RegionalView>;
+  regionalError: string | null;
+  regionalStale: boolean;
   overallError: string | null;
   overallStale: boolean;
   seriesError: string | null;
@@ -229,6 +238,17 @@ export function GenzeiExplorer({
           </ul>
         </div>
       </section>
+
+      <GenzeiRegional
+        views={regionalViews}
+        selectedArea={areaCode}
+        onSelectArea={(area) => {
+          navigate({ area });
+          document.getElementById("genzei-select")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+        error={regionalError}
+        stale={regionalStale}
+      />
 
       <section aria-labelledby="genzei-select" className="space-y-4 rounded-2xl border border-line bg-card p-4 sm:p-6">
         <h2 id="genzei-select" className="text-lg font-bold">
@@ -479,7 +499,7 @@ export function GenzeiExplorer({
           <dd className="text-ink-2">{firstYm && lastYm ? `${formatYm(firstYm)}〜${formatYm(lastYm)}（価格のある月）` : "—"}</dd>
           <dt className="font-semibold">取得日時</dt>
           <dd className="text-ink-2">
-            価格 {formatDateTime(source.seriesFetchedAt)}／飲食料品全体 {formatDateTime(source.overallFetchedAt)}／統計表の情報 {formatDateTime(source.metaFetchedAt)}
+            価格 {formatDateTime(source.seriesFetchedAt)}／飲食料品全体 {formatDateTime(source.overallFetchedAt)}／地図 {formatDateTime(source.regionalFetchedAt)}／統計表の情報 {formatDateTime(source.metaFetchedAt)}
             {source.brandFetchedAt && `／基本銘柄の資料 ${formatDateTime(source.brandFetchedAt)}`}（日本時間）
           </dd>
           <dt className="font-semibold">基本銘柄</dt>

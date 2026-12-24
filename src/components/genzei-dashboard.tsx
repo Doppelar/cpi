@@ -1,10 +1,13 @@
 import { conditionBreaks } from "@/lib/retail/conditions";
 import { chainedIndex, isFoodHistoryItem, isFoodTargetItem, overallWindowStart } from "@/lib/retail/overall";
 import { FOOD_CUT } from "@/lib/retail/policy";
-import { getFoodData, getRetailDocuments, getRetailMeta, getRetailSeries } from "@/lib/retail/queries";
+import { getFoodData, getRegionalData, getRetailDocuments, getRetailMeta, getRetailSeries } from "@/lib/retail/queries";
+import { CAPITAL_TILES, nationalChange, REGIONAL_SPANS, type RegionalSpan, regionalMonths, regionChange } from "@/lib/retail/regional";
+import { addMonths } from "@/lib/retail/reflection";
 import { RETAIL_BRAND_CHANGES_URL, RETAIL_DBVIEW_URL, RETAIL_RESULT_PAGE_URL } from "@/lib/retail/source";
 import { FeedbackLink } from "./feedback-link";
 import { GenzeiExplorer, type GenzeiQuery } from "./genzei-explorer";
+import type { RegionalView } from "./genzei-regional";
 
 /** 最初に開いたときの都市・品目（画面の初期値。データではない） */
 const DEFAULT_AREA = "13100";
@@ -36,7 +39,8 @@ export async function GenzeiDashboard({ query }: { query: GenzeiQuery }) {
   const historyItems = meta.items.filter(isFoodHistoryItem);
   const latestYm = meta.times[meta.times.length - 1].ym;
   const windowStart = overallWindowStart(latestYm, FOOD_CUT.effectiveDate);
-  const [series, documents, food] = await Promise.all([
+  const capitals = CAPITAL_TILES.filter((tile) => meta.areas.some((entry) => entry.code === tile.area));
+  const [series, documents, food, regional] = await Promise.all([
     getRetailSeries(meta, itemCode, area.code),
     getRetailDocuments(),
     getFoodData(
@@ -44,10 +48,38 @@ export async function GenzeiDashboard({ query }: { query: GenzeiQuery }) {
       area.code,
       historyItems.map((entry) => entry.code)
     ),
+    getRegionalData(
+      meta,
+      historyItems.map((entry) => entry.code),
+      capitals.map((tile) => tile.area),
+      regionalMonths(latestYm)
+    ),
   ]);
   const changes = documents.brandChanges?.data.changes ?? [];
   const breaks = conditionBreaks(item, changes);
   const history = changes.filter((change) => change.code === itemCode);
+  const itemBreaks = new Map(historyItems.map((entry) => [entry.code, conditionBreaks(entry, changes)]));
+  const areaNames = new Map(meta.areas.map((entry) => [entry.code, entry.name]));
+  const regionalViews = Object.fromEntries(
+    REGIONAL_SPANS.map((span) => {
+      const fromYm = addMonths(latestYm, -12 * span.years);
+      const cities = capitals.map((tile) => {
+        const byItem = regional.data[tile.area] ?? {};
+        const result = regionChange(
+          historyItems.map((entry) => ({ points: byItem[entry.code] ?? [], breaks: itemBreaks.get(entry.code) ?? [] })),
+          fromYm,
+          latestYm
+        );
+        return {
+          ...tile,
+          city: areaNames.get(tile.area) ?? tile.pref,
+          change: result?.change ?? null,
+          items: result?.items ?? 0,
+        };
+      });
+      return [span.id, { fromYm, toYm: latestYm, national: nationalChange(cities.map((city) => (city.change == null ? null : { change: city.change, items: city.items }))), cities }];
+    })
+  ) as Record<RegionalSpan, RegionalView>;
   const spec = documents.itemList?.data.specs.find((entry) => entry.code === itemCode) ?? null;
 
   return (
@@ -75,6 +107,7 @@ export async function GenzeiDashboard({ query }: { query: GenzeiQuery }) {
           metaFetchedAt,
           seriesFetchedAt: series.fetchedAt,
           overallFetchedAt: food.fetchedAt,
+          regionalFetchedAt: regional.fetchedAt,
           brandFetchedAt: documents.brandChanges?.fetchedAt ?? null,
           itemListUrl: documents.itemList?.sourceUrl ?? null,
           dbviewUrl: RETAIL_DBVIEW_URL,
@@ -90,6 +123,9 @@ export async function GenzeiDashboard({ query }: { query: GenzeiQuery }) {
         historyIndex={chainedIndex(
           historyItems.map((entry) => ({ points: food.data[entry.code] ?? [], breaks: conditionBreaks(entry, changes) }))
         )}
+        regionalViews={regionalViews}
+        regionalError={regional.error}
+        regionalStale={regional.stale}
         overallError={food.error}
         overallStale={food.stale}
         seriesError={series.error}

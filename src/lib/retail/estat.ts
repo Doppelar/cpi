@@ -165,3 +165,57 @@ export async function fetchItemsWindow(
   }
   return result;
 }
+
+/**
+ * 指定した月だけを、複数の都市・品目についてまとめて取る（地図用）。
+ * 品目は100個ずつに分けて呼ぶ。都市・月はカンマ区切り（100個まで）で指定する。
+ * 返り値: 都市コード → 品目コード → その月々の価格（月の昇順）
+ */
+export async function fetchItemsAtMonths(
+  meta: RetailMeta,
+  itemCodes: readonly string[],
+  areaCodes: readonly string[],
+  yms: readonly number[]
+): Promise<Map<string, Map<string, RetailPoint[]>>> {
+  const timeCodes = new Map(meta.times.map((time) => [time.code, time.ym]));
+  const wanted = meta.times.filter((time) => yms.includes(time.ym));
+  const result = new Map<string, Map<string, RetailPoint[]>>();
+  if (wanted.length === 0 || areaCodes.length === 0) return result;
+  for (let index = 0; index < itemCodes.length; index += ITEMS_PER_CALL) {
+    const chunk = itemCodes.slice(index, index + ITEMS_PER_CALL);
+    let start = 1;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const json = await callApi("getStatsData", {
+        statsDataId: meta.statsDataId,
+        cdTab: meta.tabCode,
+        cdCat01: meta.cat01Code,
+        cdCat02: chunk.join(","),
+        cdArea: areaCodes.join(","),
+        cdTime: wanted.map((time) => time.code).join(","),
+        metaGetFlg: "N",
+        cntGetFlg: "N",
+        explanationGetFlg: "N",
+        annotationGetFlg: "Y",
+        sectionHeaderFlg: "1",
+        replaceSpChars: "0",
+        limit: String(PAGE_LIMIT),
+        startPosition: String(start),
+      });
+      const parsed = parseStatsData(json, timeCodes);
+      for (const { area, item, ...point } of parsed.points) {
+        if (!area || !item || !yms.includes(point.ym)) continue;
+        if (!result.has(area)) result.set(area, new Map());
+        const byItem = result.get(area)!;
+        if (!byItem.has(item)) byItem.set(item, []);
+        byItem.get(item)!.push(point);
+      }
+      if (parsed.nextKey == null) break;
+      start = parsed.nextKey;
+      if (page === MAX_PAGES - 1) throw new EStatApiError("e-Stat API のページ送りが終わりませんでした", null);
+    }
+  }
+  for (const byItem of result.values()) {
+    for (const [item, points] of byItem) byItem.set(item, [...new Map(points.map((p) => [p.ym, p])).values()].sort((a, b) => a.ym - b.ym));
+  }
+  return result;
+}
