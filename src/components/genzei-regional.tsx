@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { REGIONAL_SPANS, type RegionalSpan } from "@/lib/retail/regional";
 import { formatYm } from "@/lib/retail/reflection";
 import { RangeToggle } from "./chart-parts";
+import type { IndexPoint } from "@/lib/retail/overall";
+import { RegionalTrend } from "./regional-trend";
 
 export type RegionalCity = { area: string; pref: string; city: string; col: number; row: number; change: number | null; items: number };
 export type RegionalView = {
@@ -33,12 +35,18 @@ export function GenzeiRegional({
   onSelectArea,
   error,
   stale,
+  selectedName,
+  history,
+  pending,
 }: {
   views: Record<RegionalSpan, RegionalView>;
   selectedArea: string;
   onSelectArea: (area: string) => void;
   error: string | null;
   stale: boolean;
+  selectedName: string;
+  history: IndexPoint[];
+  pending: boolean;
 }) {
   const [span, setSpan] = useState<RegionalSpan>("1y");
   const scroller = useRef<HTMLDivElement>(null);
@@ -124,8 +132,10 @@ export function GenzeiRegional({
           }}
         />
         <span>{signed(max)}</span>
-        <span className="ml-2">赤は値上がり、青は値下がり。マスを押すと、その都市の詳しい値を下に表示します。</span>
+        <span className="ml-2">赤は値上がり、青は値下がり。マスを押すと、その都市の長期の推移を下に表示します。</span>
       </div>
+
+      <RegionalTrend name={selectedName} history={history} pending={pending} />
 
       <details className="text-sm">
         <summary className="cursor-pointer font-semibold">都市ごとの変化率（表）</summary>

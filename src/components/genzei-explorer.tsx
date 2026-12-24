@@ -242,10 +242,14 @@ export function GenzeiExplorer({
       <GenzeiRegional
         views={regionalViews}
         selectedArea={areaCode}
-        onSelectArea={(area) => {
-          navigate({ area });
-          document.getElementById("genzei-select")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}
+        onSelectArea={(area) => navigate({ area })}
+        selectedName={(() => {
+          const tile = regionalViews["1y"].cities.find((city) => city.area === areaCode);
+          const name = areas.find((entry) => entry.code === areaCode)?.name ?? areaCode;
+          return tile ? `${tile.pref}（${name}）` : name;
+        })()}
+        history={historyIndex}
+        pending={pending}
         error={regionalError}
         stale={regionalStale}
       />
