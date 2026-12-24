@@ -10,8 +10,11 @@ import { RangeToggle, TooltipBox } from "./chart-parts";
 
 /** 指数の基準（この年の平均を100にする） */
 const BASE_YEAR = 2020;
-/** 飲食料品の税率が変わった月（2014年4月 消費税 5%→8%。2019年10月は軽減税率で飲食料品は8%のまま） */
-const TAX_CHANGES = [{ ym: 201404, label: "消費税5→8%" }];
+/** 消費税率が変わった月。2019年10月は標準税率が10%になったが、軽減税率で飲食料品（酒類・外食を除く）は8%のまま */
+const TAX_CHANGES = [
+  { ym: 201404, label: "消費税5→8%", dy: 0 },
+  { ym: 201910, label: "8→10%※", dy: 16 },
+];
 
 /** 地図で選んだ都市の、飲食料品全体の長期の推移 */
 export function RegionalTrend({ name, history, pending }: { name: string; history: IndexPoint[]; pending: boolean }) {
@@ -54,7 +57,7 @@ export function RegionalTrend({ name, history, pending }: { name: string; histor
                     x={change.ym}
                     stroke="var(--text-muted)"
                     strokeDasharray="4 4"
-                    label={{ value: change.label, position: "insideTopLeft", fontSize: 11, fill: "var(--text-secondary)" }}
+                    label={{ value: change.label, position: "insideTopLeft", fontSize: 11, fill: "var(--text-secondary)", dy: change.dy }}
                   />
                 ))}
                 <Tooltip
@@ -79,7 +82,7 @@ export function RegionalTrend({ name, history, pending }: { name: string; histor
             )}
           </ChartFrame>
           <p className="mt-1 text-xs text-ink-2">
-            下の「飲食料品 全体」と同じ計算（品目ごとの前年同月比の幾何平均をつないだ指数）を、{BASE_YEAR}年の平均が100になるようにそろえたものです。
+            下の「飲食料品 全体」と同じ計算（品目ごとの前年同月比の幾何平均をつないだ指数）を、{BASE_YEAR}年の平均が100になるようにそろえたものです。※2019年10月に消費税は10%になりましたが、軽減税率により飲食料品（酒類・外食を除く）は8%のままです。消費税の導入（1989年4月・3%）と3→5%（1997年4月）は、このデータ（小売物価統計の月次、2000年1月から）より前のため線は引いていません。
           </p>
         </>
       )}
