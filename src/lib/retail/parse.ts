@@ -176,7 +176,7 @@ export type RetailPoint = {
 };
 
 /** 統計データの1つの値（どの地域の値か付き） */
-export type StatsPoint = RetailPoint & { area: string | null };
+export type StatsPoint = RetailPoint & { area: string | null; item: string | null };
 
 export type StatsDataPage = {
   status: "ok" | "empty";
@@ -232,6 +232,7 @@ export function parseStatsData(json: unknown, timeCodes: ReadonlyMap<string, num
       note: notes || null,
       unit: value["@unit"] ? String(value["@unit"]) : null,
       area: value["@area"] ? String(value["@area"]) : null,
+      item: value["@cat02"] ? String(value["@cat02"]) : null,
     });
   }
   points.sort((a, b) => a.ym - b.ym);

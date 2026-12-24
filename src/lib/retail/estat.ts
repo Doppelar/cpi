@@ -90,7 +90,7 @@ async function fetchValues(meta: RetailMeta, itemCode: string, areaCode: string 
 /** 地域ごとに分け、同じ月が重なったら後の値を使い、古い順に並べる */
 function groupByArea(points: readonly StatsPoint[], fallbackArea: string | null): Map<string, RetailPoint[]> {
   const byArea = new Map<string, Map<number, RetailPoint>>();
-  for (const { area, ...point } of points) {
+  for (const { area, item: _item, ...point } of points) {
     const key = area ?? fallbackArea;
     if (!key) continue;
     if (!byArea.has(key)) byArea.set(key, new Map());
@@ -107,4 +107,61 @@ export async function fetchRetailSeries(meta: RetailMeta, itemCode: string, area
 /** 1つの品目の全都市・全期間の価格を1回（必要ならページ送り）で取る */
 export async function fetchRetailItemAllAreas(meta: RetailMeta, itemCode: string): Promise<Map<string, RetailPoint[]>> {
   return groupByArea(await fetchValues(meta, itemCode, null), null);
+}
+
+/** 1回に指定する品目の数（e-Stat はパラメータ1つにつき100個まで） */
+const ITEMS_PER_CALL = 100;
+
+/**
+ * 1つの都市の、複数の品目の価格を、指定した月の範囲だけ取る（品目は100個ずつに分けて呼ぶ）。
+ * 年月の範囲は、メタ情報の時間コードで指定する（コードの形は決め打ちしない）。
+ */
+export async function fetchItemsWindow(
+  meta: RetailMeta,
+  itemCodes: readonly string[],
+  areaCode: string,
+  fromYm: number,
+  toYm: number
+): Promise<Map<string, RetailPoint[]>> {
+  const timeCodes = new Map(meta.times.map((time) => [time.code, time.ym]));
+  const inRange = meta.times.filter((time) => time.ym >= fromYm && time.ym <= toYm);
+  if (inRange.length === 0) return new Map();
+  const result = new Map<string, RetailPoint[]>();
+  for (let index = 0; index < itemCodes.length; index += ITEMS_PER_CALL) {
+    const chunk = itemCodes.slice(index, index + ITEMS_PER_CALL);
+    let start = 1;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const json = await callApi("getStatsData", {
+        statsDataId: meta.statsDataId,
+        cdTab: meta.tabCode,
+        cdCat01: meta.cat01Code,
+        cdCat02: chunk.join(","),
+        cdArea: areaCode,
+        cdTimeFrom: inRange[0].code,
+        cdTimeTo: inRange[inRange.length - 1].code,
+        metaGetFlg: "N",
+        cntGetFlg: "N",
+        explanationGetFlg: "N",
+        annotationGetFlg: "Y",
+        sectionHeaderFlg: "1",
+        replaceSpChars: "0",
+        limit: String(PAGE_LIMIT),
+        startPosition: String(start),
+      });
+      const parsed = parseStatsData(json, timeCodes);
+      for (const { area: _area, item, ...point } of parsed.points) {
+        if (!item || point.ym < fromYm || point.ym > toYm) continue;
+        if (!result.has(item)) result.set(item, []);
+        result.get(item)!.push(point);
+      }
+      if (parsed.nextKey == null) break;
+      start = parsed.nextKey;
+      if (page === MAX_PAGES - 1) throw new EStatApiError("e-Stat API のページ送りが終わりませんでした", null);
+    }
+  }
+  for (const [item, points] of result) {
+    const byYm = new Map(points.map((point) => [point.ym, point]));
+    result.set(item, [...byYm.values()].sort((a, b) => a.ym - b.ym));
+  }
+  return result;
 }

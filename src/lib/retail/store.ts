@@ -33,6 +33,16 @@ export const RETAIL_SCHEMA = [
     fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (stats_data_id, item_code)
   )`,
+  `CREATE TABLE IF NOT EXISTS retail_food_window (
+    stats_data_id TEXT NOT NULL,
+    area_code TEXT NOT NULL,
+    from_ym INTEGER NOT NULL,
+    to_ym INTEGER NOT NULL,
+    updated_date TEXT NOT NULL,
+    data JSONB NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (stats_data_id, area_code)
+  )`,
 ];
 
 export const ensureRetailSchema = schemaOnce(RETAIL_SCHEMA);
@@ -168,6 +178,52 @@ export async function writeItemAllAreas(
     VALUES (${statsDataId}, ${itemCode}, ${updatedDate}, ${records.length}, NOW())
     ON CONFLICT (stats_data_id, item_code) DO UPDATE
       SET updated_date = EXCLUDED.updated_date, area_count = EXCLUDED.area_count, fetched_at = EXCLUDED.fetched_at
+    RETURNING fetched_at`;
+  return new Date(rows[0].fetched_at as string).toISOString();
+}
+
+export type StoredWindow = {
+  fromYm: number;
+  toYm: number;
+  updatedDate: string;
+  fetchedAt: string;
+  /** 品目コード → 価格（古い順） */
+  data: Record<string, RetailPoint[]>;
+};
+
+/** 都市ごとに保存した「対象品目すべての、必要な月だけの価格」 */
+export async function readFoodWindow(statsDataId: string, areaCode: string): Promise<StoredWindow | null> {
+  const rows = await sql()`
+    SELECT from_ym, to_ym, updated_date, data, fetched_at FROM retail_food_window
+    WHERE stats_data_id = ${statsDataId} AND area_code = ${areaCode}`.catch((error) => {
+    if (missing(error)) return [];
+    throw error;
+  });
+  if (!rows[0]) return null;
+  return {
+    fromYm: Number(rows[0].from_ym),
+    toYm: Number(rows[0].to_ym),
+    updatedDate: String(rows[0].updated_date),
+    fetchedAt: new Date(rows[0].fetched_at as string).toISOString(),
+    data: rows[0].data as Record<string, RetailPoint[]>,
+  };
+}
+
+export async function writeFoodWindow(
+  statsDataId: string,
+  areaCode: string,
+  fromYm: number,
+  toYm: number,
+  updatedDate: string,
+  data: Record<string, RetailPoint[]>
+): Promise<string> {
+  await ensureRetailSchema();
+  const rows = await sql()`
+    INSERT INTO retail_food_window (stats_data_id, area_code, from_ym, to_ym, updated_date, data, fetched_at)
+    VALUES (${statsDataId}, ${areaCode}, ${fromYm}, ${toYm}, ${updatedDate}, ${JSON.stringify(data)}::jsonb, NOW())
+    ON CONFLICT (stats_data_id, area_code) DO UPDATE
+      SET from_ym = EXCLUDED.from_ym, to_ym = EXCLUDED.to_ym, updated_date = EXCLUDED.updated_date,
+          data = EXCLUDED.data, fetched_at = EXCLUDED.fetched_at
     RETURNING fetched_at`;
   return new Date(rows[0].fetched_at as string).toISOString();
 }

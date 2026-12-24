@@ -94,6 +94,7 @@ export function GenzeiChart({
                 stroke="var(--s2)"
                 strokeDasharray="6 4"
                 strokeWidth={2}
+                ifOverflow="extendDomain"
                 label={{ value: "全額反映した場合（想定）", position: "insideBottomLeft", fontSize: 11, fill: "var(--s2)" }}
               />
             )}

@@ -10,7 +10,10 @@ import {
   parseDate,
   type TaxSettings,
 } from "@/lib/retail/reflection";
+import { FOOD_CUT } from "@/lib/retail/policy";
+import { overall, type OverallItemInput } from "@/lib/retail/overall";
 import { GenzeiChart } from "./genzei-chart";
+import { GenzeiOverall } from "./genzei-overall";
 import { DataTable } from "./trend-charts";
 
 export type GenzeiQuery = {
@@ -40,6 +43,7 @@ type Source = {
   priceUnit: string | null;
   metaFetchedAt: string;
   seriesFetchedAt: string | null;
+  overallFetchedAt: string | null;
   brandFetchedAt: string | null;
   itemListUrl: string | null;
   dbviewUrl: string;
@@ -47,19 +51,6 @@ type Source = {
   brandChangesUrl: string;
 };
 
-/**
- * 成立済みの制度（国税庁「消費税率引下げ特設サイト」で確認: 令和9年4月1日〜令和11年3月31日、
- * 飲食料品の税率を 8% から 1% に引下げ。令和8年12月14日成立）。
- * 実施済みとは扱わず、ボタンで条件を入れたときだけ使う。
- */
-const FOOD_CUT = {
-  label: "飲食料品の消費税率の臨時的な引下げ",
-  note: "2026年12月14日成立、2027年4月1日〜2029年3月31日の2年間",
-  effectiveDate: "2027-04-01",
-  beforePercent: 8,
-  afterPercent: 1,
-  sourceUrl: "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/zeiritsuhikisage.htm",
-} as const;
 
 const ymParam = (value: string | undefined) => (value && /^\d{6}$/.test(value) ? Number(value) : null);
 
@@ -98,6 +89,9 @@ export function GenzeiExplorer({
   itemListAsOf,
   brandDocAvailable,
   source,
+  overallItems,
+  overallError,
+  overallStale,
   seriesError,
   seriesStale,
 }: {
@@ -113,6 +107,9 @@ export function GenzeiExplorer({
   itemListAsOf: number | null;
   brandDocAvailable: boolean;
   source: Source;
+  overallItems: OverallItemInput[];
+  overallError: string | null;
+  overallStale: boolean;
   seriesError: string | null;
   seriesStale: boolean;
 }) {
@@ -146,6 +143,17 @@ export function GenzeiExplorer({
     () => analyze(points, breaks, settings, today ?? todayJst()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [points, breaks, targeted, baseFrom, baseTo, compareYm, today]
+  );
+
+  const overallResult = useMemo(
+    () =>
+      overall(
+        overallItems,
+        { effectiveDate: date, beforeRate: settings.beforeRate, afterRate: settings.afterRate, compareYm },
+        today ?? todayJst()
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [overallItems, compareYm, today]
   );
 
   const params = (overrides: Record<string, string | null> = {}) => {
@@ -338,6 +346,15 @@ export function GenzeiExplorer({
         </div>
       </section>
 
+      <GenzeiOverall
+        areaName={area?.name ?? ""}
+        result={overallResult}
+        effectiveYm={parseDate(date)?.ym ?? null}
+        onSelectItem={(code) => navigate({ item: code })}
+        error={overallError}
+        stale={overallStale}
+      />
+
       {seriesError && (
         <p role="alert" className="rounded-xl border border-up bg-up-soft p-4 text-sm">
           {seriesStale
@@ -459,7 +476,7 @@ export function GenzeiExplorer({
           <dd className="text-ink-2">{firstYm && lastYm ? `${formatYm(firstYm)}〜${formatYm(lastYm)}（価格のある月）` : "—"}</dd>
           <dt className="font-semibold">取得日時</dt>
           <dd className="text-ink-2">
-            価格 {formatDateTime(source.seriesFetchedAt)}／統計表の情報 {formatDateTime(source.metaFetchedAt)}
+            価格 {formatDateTime(source.seriesFetchedAt)}／飲食料品全体 {formatDateTime(source.overallFetchedAt)}／統計表の情報 {formatDateTime(source.metaFetchedAt)}
             {source.brandFetchedAt && `／基本銘柄の資料 ${formatDateTime(source.brandFetchedAt)}`}（日本時間）
           </dd>
           <dt className="font-semibold">基本銘柄</dt>

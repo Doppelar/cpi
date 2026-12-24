@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { fetchRetailItemAllAreas, fetchRetailSeries } from "./estat";
+import { fetchItemsWindow, fetchRetailItemAllAreas, fetchRetailSeries } from "./estat";
 import { importRetail } from "./import";
 import type { RetailMeta, RetailPoint } from "./parse";
 import { RETAIL_STATS_DATA_ID } from "./source";
@@ -8,10 +8,12 @@ import {
   type BrandChangesDoc,
   type ItemListDoc,
   readDocument,
+  readFoodWindow,
   readMeta,
   readItemAllAreas,
   readSeries,
   type StoredDocument,
+  writeFoodWindow,
   writeItemAllAreas,
   writeSeries,
 } from "./store";
@@ -130,5 +132,51 @@ export async function getRetailItemAllAreas(meta: RetailMeta, itemCode: string):
     const stored = await readItemAllAreas(meta.statsDataId, itemCode).catch(() => null);
     if (stored) return { series: stored.series, fetchedAt: stored.fetchedAt, stale: true, error: message };
     return { series: {}, fetchedAt: null, stale: false, error: message };
+  }
+}
+
+export type FoodWindowResult = {
+  data: Record<string, RetailPoint[]>;
+  fetchedAt: string | null;
+  stale: boolean;
+  error: string | null;
+};
+
+/**
+ * 1つの都市の、対象品目すべての価格（fromYm〜最新月）。
+ * 統計表が更新されたか、必要な月が保存した範囲より前なら取り直す。失敗はキャッシュしない。
+ */
+const loadFoodWindow = unstable_cache(
+  async (statsDataId: string, areaCode: string, fromYm: number, updatedDate: string, itemCodes: string[]) => {
+    const stored = await readFoodWindow(statsDataId, areaCode);
+    if (stored && stored.updatedDate === updatedDate && stored.fromYm <= fromYm) {
+      return { fetchedAt: stored.fetchedAt, data: compact(stored.data) };
+    }
+    const { meta } = await getRetailMeta();
+    const toYm = meta.times.at(-1)?.ym ?? fromYm;
+    const map = await fetchItemsWindow(meta, itemCodes, areaCode, fromYm, toYm);
+    const data = Object.fromEntries(map);
+    const fetchedAt = await writeFoodWindow(statsDataId, areaCode, fromYm, toYm, updatedDate, data);
+    return { fetchedAt, data: compact(data) };
+  },
+  ["retail-food-window"],
+  { revalidate: 86400, tags: [RETAIL_CACHE_TAG] }
+);
+
+export async function getFoodWindow(
+  meta: RetailMeta,
+  areaCode: string,
+  fromYm: number,
+  itemCodes: string[]
+): Promise<FoodWindowResult> {
+  try {
+    const result = await loadFoodWindow(meta.statsDataId, areaCode, fromYm, meta.updatedDate, itemCodes);
+    return { ...result, stale: false, error: null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "価格を取得できませんでした";
+    console.error("小売物価（飲食料品全体）の取得に失敗しました", { areaCode, message });
+    const stored = await readFoodWindow(meta.statsDataId, areaCode).catch(() => null);
+    if (stored) return { data: compact(stored.data), fetchedAt: stored.fetchedAt, stale: true, error: message };
+    return { data: {}, fetchedAt: null, stale: false, error: message };
   }
 }

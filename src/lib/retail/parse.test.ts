@@ -132,9 +132,9 @@ describe("統計データ", () => {
     );
     expect(result.nextKey).toBe(4);
     expect(result.points).toEqual([
-      { ym: 202609, value: 1234, mark: null, note: null, unit: "円", area: null },
-      { ym: 202610, value: null, mark: "-", note: "調査銘柄の出回りがなかったもの", unit: "円", area: null },
-      { ym: 202611, value: 260, mark: null, note: null, unit: "円", area: "13100" },
+      { ym: 202609, value: 1234, mark: null, note: null, unit: "円", area: null, item: null },
+      { ym: 202610, value: null, mark: "-", note: "調査銘柄の出回りがなかったもの", unit: "円", area: null, item: null },
+      { ym: 202611, value: 260, mark: null, note: null, unit: "円", area: "13100", item: null },
     ]);
   });
 
