@@ -14,6 +14,8 @@ import { KAKEI_CACHE_TAG } from "@/lib/kakei/queries";
 import { importKeiki } from "@/lib/keiki/import";
 import { KEIKI_CACHE_TAG } from "@/lib/keiki/queries";
 import { STATS_CACHE_TAG } from "@/lib/stats/queries";
+import { importRetail } from "@/lib/retail/import";
+import { RETAIL_CACHE_TAG } from "@/lib/retail/queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,6 +66,10 @@ export async function GET(request: NextRequest) {
   if ([chingin, chinginLong, minwage, koyou, gdp, kinyu].some((result) => result?.status === "imported")) {
     revalidateTag(STATS_CACHE_TAG);
   }
+  const retail = await attempt("retail", () => importRetail({ force }));
+  if (retail?.status === "imported") {
+    revalidateTag(RETAIL_CACHE_TAG);
+  }
   const failed = Object.keys(errors).length > 0;
-  return NextResponse.json({ results, keiki, kakei, chingin, chinginLong, minwage, koyou, gdp, kinyu, errors }, { status: failed ? 500 : 200 });
+  return NextResponse.json({ results, keiki, kakei, chingin, chinginLong, minwage, koyou, gdp, kinyu, retail, errors }, { status: failed ? 500 : 200 });
 }
