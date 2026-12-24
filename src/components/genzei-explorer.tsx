@@ -16,11 +16,6 @@ import { DataTable } from "./trend-charts";
 export type GenzeiQuery = {
   item?: string;
   area?: string;
-  /** 実施日 YYYY-MM-DD */
-  d?: string;
-  /** 減税前・後の税率（%） */
-  rb?: string;
-  ra?: string;
   /** "0" なら対象外として計算 */
   t?: string;
   /** 基準期間 YYYYMM */
@@ -89,8 +84,6 @@ const yen = (value: number | null | undefined) =>
   value == null ? "—" : `${value.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}円`;
 const pct = (value: number | null | undefined, digits = 1) => (value == null ? null : `${value.toFixed(digits)}%`);
 
-/** 入力された % を小数にする（"8" → 0.08）。読めなければ NaN */
-const rateFromInput = (value: string) => (value.trim() === "" ? Number.NaN : Number(value) / 100);
 
 export function GenzeiExplorer({
   query,
@@ -126,9 +119,7 @@ export function GenzeiExplorer({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [itemFilter, setItemFilter] = useState("");
-  const [date, setDate] = useState(parseDate(query.d) ? query.d! : "");
-  const [beforeInput, setBeforeInput] = useState(query.rb ?? "8");
-  const [afterInput, setAfterInput] = useState(query.ra ?? "0");
+  const date = FOOD_CUT.effectiveDate;
   const [targeted, setTargeted] = useState(query.t !== "0");
   const [baseFrom, setBaseFrom] = useState<number | null>(ymParam(query.bf));
   const [baseTo, setBaseTo] = useState<number | null>(ymParam(query.bt));
@@ -144,8 +135,8 @@ export function GenzeiExplorer({
 
   const settings: TaxSettings = {
     effectiveDate: date || null,
-    beforeRate: rateFromInput(beforeInput),
-    afterRate: rateFromInput(afterInput),
+    beforeRate: FOOD_CUT.beforePercent / 100,
+    afterRate: FOOD_CUT.afterPercent / 100,
     targeted,
     baseFrom: baseFrom != null && baseTo != null ? baseFrom : null,
     baseTo: baseFrom != null && baseTo != null ? baseTo : null,
@@ -154,16 +145,13 @@ export function GenzeiExplorer({
   const result = useMemo(
     () => analyze(points, breaks, settings, today ?? todayJst()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [points, breaks, date, beforeInput, afterInput, targeted, baseFrom, baseTo, compareYm, today]
+    [points, breaks, targeted, baseFrom, baseTo, compareYm, today]
   );
 
   const params = (overrides: Record<string, string | null> = {}) => {
     const values: Record<string, string | null> = {
       item: itemCode,
       area: areaCode,
-      d: date || null,
-      rb: beforeInput,
-      ra: afterInput,
       t: targeted ? null : "0",
       bf: settings.baseFrom != null ? String(settings.baseFrom) : null,
       bt: settings.baseTo != null ? String(settings.baseTo) : null,
@@ -181,7 +169,7 @@ export function GenzeiExplorer({
   useEffect(() => {
     window.history.replaceState(null, "", `?${params()}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, beforeInput, afterInput, targeted, baseFrom, baseTo, compareYm, viewFrom, viewTo, itemCode, areaCode]);
+  }, [targeted, baseFrom, baseTo, compareYm, viewFrom, viewTo, itemCode, areaCode]);
 
   const navigate = (overrides: Record<string, string | null>) => {
     startTransition(() => router.push(`/genzei?${params({ ...overrides, from: null, to: null })}`, { scroll: false }));
@@ -227,7 +215,7 @@ export function GenzeiExplorer({
             <li>
               反映率には、減税のほかに原材料費・季節・為替・人件費などの影響もまざります。減税の効果そのもの（因果効果）や、企業の利益を直接示すものではありません。
             </li>
-            <li>減税の実施日と税率は、ご自身で設定してください（成立済みの飲食料品の税率引下げは、ボタンで入れられます）。実施日より前は、実施済みとして扱いません。</li>
+            <li>成立済みの「飲食料品の消費税率の臨時的な引下げ」（2027年4月1日から 8% → 1%）の条件で計算します。実施日より前は、実施済みとして扱いません。</li>
           </ul>
         </div>
       </section>
@@ -290,76 +278,19 @@ export function GenzeiExplorer({
 
       <section aria-labelledby="genzei-settings" className="space-y-4 rounded-2xl border border-line bg-card p-4 sm:p-6">
         <h2 id="genzei-settings" className="text-lg font-bold">
-          減税の条件を設定する
+          比べる条件
         </h2>
         <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm">
-          <p className="font-semibold">決まっている制度の条件を入れる</p>
+          <p className="font-semibold">
+            {FOOD_CUT.label}：{FOOD_CUT.effectiveDate.replace(/-/g, "/")}から 税率 {FOOD_CUT.beforePercent}% → {FOOD_CUT.afterPercent}%
+          </p>
           <p className="mt-1 text-ink-2">
-            {FOOD_CUT.label}（{FOOD_CUT.note}）。{" "}
+            {FOOD_CUT.note}。対象は酒類・外食を除く飲食料品で、外食・酒類・日用品などは 10% のままです。{" "}
             <a className="text-accent underline" href={FOOD_CUT.sourceUrl} target="_blank" rel="noreferrer">
               国税庁の説明
             </a>
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setDate(FOOD_CUT.effectiveDate);
-              setBeforeInput(String(FOOD_CUT.beforePercent));
-              setAfterInput(String(FOOD_CUT.afterPercent));
-              setTargeted(true);
-              setBaseFrom(null);
-              setBaseTo(null);
-              setCompareYm(null);
-            }}
-            className="mt-2 rounded-full bg-accent px-4 py-2 text-sm font-bold text-white"
-          >
-            この条件を入れる（{FOOD_CUT.effectiveDate.replace(/-/g, "/")}・{FOOD_CUT.beforePercent}% → {FOOD_CUT.afterPercent}%）
-          </button>
-          <p className="mt-2 text-xs text-ink-2">
-            対象は酒類・外食を除く飲食料品です。選んだ品目が対象かどうかは、ご自身で確かめてください（外食・酒類・日用品などは 10% のままです）。
-          </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block text-sm">
-            <span className="font-semibold">減税の実施日</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-base"
-            />
-            <span className="mt-1 block text-xs text-ink-2">未設定のあいだは価格の推移とシミュレーションだけを表示します。</span>
-          </label>
-          <label className="block text-sm">
-            <span className="font-semibold">減税前の税率（%）</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={99}
-              step={0.1}
-              value={beforeInput}
-              onChange={(event) => setBeforeInput(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-base"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-semibold">減税後の税率（%）</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={99}
-              step={0.1}
-              value={afterInput}
-              onChange={(event) => setAfterInput(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-base"
-            />
-          </label>
-        </div>
-        <p className="text-xs text-ink-2">
-          税率の初期値（8% → 0%）は入力例です。品目に実際にかかる税率（飲食料品の軽減税率 8%、標準税率 10% など）と、減税後の税率を確かめて入力してください。
-        </p>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -381,7 +312,7 @@ export function GenzeiExplorer({
               <MonthSelect label="基準期間の終わり" months={months} value={baseTo} onChange={setBaseTo} emptyLabel="自動" />
             </div>
             <span className="mt-1 block text-xs text-ink-2">
-              「自動」は実施日の直前3か月（実施日が未設定・まだ調査結果がない先の日付なら、最新の3か月）。
+              「自動」は実施日の直前3か月（実施前で、その月の調査結果がまだないあいだは最新の3か月）。
               {result.basePeriod && `いまは ${formatYm(result.basePeriod.from)}〜${formatYm(result.basePeriod.to)}。`}
             </span>
           </fieldset>
@@ -394,7 +325,7 @@ export function GenzeiExplorer({
               onChange={setCompareYm}
               emptyLabel="実施後の最新月"
             />
-            <span className="mt-1 block text-xs text-ink-2">実施日を設定すると、実施後で価格のある月から選べます。</span>
+            <span className="mt-1 block text-xs text-ink-2">2027年4月分以降の調査結果が公表されると、その月から選べます。</span>
           </label>
           <fieldset className="text-sm">
             <legend className="font-semibold">グラフの表示期間</legend>
@@ -503,7 +434,7 @@ export function GenzeiExplorer({
         <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_1fr]">
           <dt className="font-semibold">比較条件</dt>
           <dd className="text-ink-2">
-            {area?.name}・{item?.number} {item?.name}／実施日 {date || "未設定"}／税率 {beforeInput || "?"}% → {afterInput || "?"}%
+            {area?.name}・{item?.number} {item?.name}／実施日 {date || "未設定"}／税率 {FOOD_CUT.beforePercent}% → {FOOD_CUT.afterPercent}%
             （計算では {Number.isFinite(settings.beforeRate) ? settings.beforeRate : "?"} → {Number.isFinite(settings.afterRate) ? settings.afterRate : "?"}）／
             {targeted ? "減税の対象として計算" : "減税の対象外として計算"}／基準期間{" "}
             {result.basePeriod ? `${formatYm(result.basePeriod.from)}〜${formatYm(result.basePeriod.to)}${result.basePeriod.auto ? "（自動）" : ""}` : "—"}

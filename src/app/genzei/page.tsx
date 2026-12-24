@@ -5,7 +5,7 @@ import type { GenzeiQuery } from "@/components/genzei-explorer";
 export const metadata: Metadata = {
   title: "減税の反映チェック（小売物価統計）",
   description:
-    "消費税の減税が税込価格の値下がりにどれだけ反映されたかを、総務省「小売物価統計調査」の都市別・品目別価格で確かめられます。実施日・税率・基準期間を設定して、全額反映した場合の価格と実際の価格を比べます。",
+    "消費税の減税が税込価格の値下がりにどれだけ反映されたかを、総務省「小売物価統計調査」の都市別・品目別価格で確かめられます。2027年4月からの飲食料品の税率引下げ（8%→1%）の条件で、基準期間を選んで、全額反映した場合の価格と実際の価格を比べます。",
 };
 
 export default async function GenzeiPage({ searchParams }: { searchParams: Promise<GenzeiQuery> }) {
@@ -16,9 +16,6 @@ export default async function GenzeiPage({ searchParams }: { searchParams: Promi
       query={{
         item: pick(query.item),
         area: pick(query.area),
-        d: pick(query.d),
-        rb: pick(query.rb),
-        ra: pick(query.ra),
         t: pick(query.t),
         bf: pick(query.bf),
         bt: pick(query.bt),
