@@ -167,6 +167,7 @@ describe("銘柄の Excel", () => {
           [1303, "牛乳", "紙パック入り（１，０００ｍＬ入り）", "牛乳，店頭売り，紙容器入り（１，０００ｍＬ入り）", "１本", "１月"],
           [1923, "コーヒー飲料", "ペットボトル入り", "ペットボトル入り", "１０００ｍＬ", ""],
           [1311, "粉ミルク", "缶入り（７８０ｇ入り）", "缶入り（８００ｇ入り）", "１缶", "４月"],
+          [1471, "豆腐", "木綿豆腐，並", "木綿豆腐，並", "１００ｇ\n↓\n１ｋｇ\n", ""],
         ],
       },
       { name: "説明", rows: [["なにもない"]] },
@@ -175,6 +176,7 @@ describe("銘柄の Excel", () => {
     expect(changes.map((change) => [change.code, change.ym, change.nameOnly])).toEqual([
       ["01303", 202601, false],
       ["01311", 202604, false],
+      ["01471", 202604, false],
       ["01923", 202601, true],
     ]);
   });
@@ -215,5 +217,14 @@ describe("調査条件の切り替わり", () => {
       { code: "01303", ym: 202601, itemName: "", newBrand: "a", oldBrand: "b", unit: "", nameOnly: false },
     ]);
     expect(breaks.map((item) => item.ym)).toEqual([202501, 202501]);
+  });
+
+  it("銘柄が同じでも、表示単位の変更は区切りにする（前の形で保存した資料でも）", () => {
+    const tofu = parseItemName("01471", "1471 豆腐");
+    const breaks = conditionBreaks(tofu, [
+      { code: "01471", ym: 201401, itemName: "豆腐", newBrand: "木綿豆腐，並", oldBrand: "木綿豆腐，並", unit: "１００ｇ\n↓\n１ｋｇ\n", nameOnly: true },
+    ]);
+    expect(breaks).toHaveLength(1);
+    expect(breaks[0].reason).toContain("表示単位の変更");
   });
 });

@@ -1,7 +1,7 @@
 import { conditionBreaks } from "@/lib/retail/conditions";
-import { isFoodTargetItem, overallWindowStart } from "@/lib/retail/overall";
+import { chainedIndex, isFoodHistoryItem, isFoodTargetItem, overallWindowStart } from "@/lib/retail/overall";
 import { FOOD_CUT } from "@/lib/retail/policy";
-import { getFoodWindow, getRetailDocuments, getRetailMeta, getRetailSeries } from "@/lib/retail/queries";
+import { getFoodData, getRetailDocuments, getRetailMeta, getRetailSeries } from "@/lib/retail/queries";
 import { RETAIL_BRAND_CHANGES_URL, RETAIL_DBVIEW_URL, RETAIL_RESULT_PAGE_URL } from "@/lib/retail/source";
 import { FeedbackLink } from "./feedback-link";
 import { GenzeiExplorer, type GenzeiQuery } from "./genzei-explorer";
@@ -33,15 +33,16 @@ export async function GenzeiDashboard({ query }: { query: GenzeiQuery }) {
   const area = meta.areas.find((entry) => entry.code === areaCode) ?? meta.areas[0];
 
   const targets = meta.items.filter(isFoodTargetItem);
+  const historyItems = meta.items.filter(isFoodHistoryItem);
   const latestYm = meta.times[meta.times.length - 1].ym;
+  const windowStart = overallWindowStart(latestYm, FOOD_CUT.effectiveDate);
   const [series, documents, food] = await Promise.all([
     getRetailSeries(meta, itemCode, area.code),
     getRetailDocuments(),
-    getFoodWindow(
+    getFoodData(
       meta,
       area.code,
-      overallWindowStart(latestYm, FOOD_CUT.effectiveDate),
-      targets.map((target) => target.code)
+      historyItems.map((entry) => entry.code)
     ),
   ]);
   const changes = documents.brandChanges?.data.changes ?? [];
@@ -83,9 +84,12 @@ export async function GenzeiDashboard({ query }: { query: GenzeiQuery }) {
         overallItems={targets.map((target) => ({
           code: target.code,
           name: target.name,
-          points: food.data[target.code] ?? [],
+          points: (food.data[target.code] ?? []).filter((point) => point.ym >= windowStart),
           breaks: conditionBreaks(target, changes),
         }))}
+        historyIndex={chainedIndex(
+          historyItems.map((entry) => ({ points: food.data[entry.code] ?? [], breaks: conditionBreaks(entry, changes) }))
+        )}
         overallError={food.error}
         overallStale={food.stale}
         seriesError={series.error}

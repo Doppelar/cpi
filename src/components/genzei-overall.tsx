@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMonthShort } from "@/lib/cpi/areas";
-import { FOOD_TARGET_RULE, type OverallResult } from "@/lib/retail/overall";
+import { FOOD_TARGET_RULE, type IndexPoint, MIN_CHAIN_ITEMS, type OverallResult, rebaseIndex } from "@/lib/retail/overall";
+import { KOURI_RANGES, type KouriRange, rangeStart } from "@/lib/retail/view";
 import { formatYm } from "@/lib/retail/reflection";
 import { ChartFrame } from "./chart-frame";
-import { LegendChip, TooltipBox } from "./chart-parts";
+import { LegendChip, RangeToggle, TooltipBox } from "./chart-parts";
 
 const pct = (value: number | null | undefined) => (value == null ? null : `${value.toFixed(1)}%`);
 const yen = (value: number) => `${value.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}円`;
@@ -13,6 +15,7 @@ const yen = (value: number) => `${value.toLocaleString("ja-JP", { maximumFractio
 export function GenzeiOverall({
   areaName,
   result,
+  history,
   effectiveYm,
   onSelectItem,
   error,
@@ -20,6 +23,7 @@ export function GenzeiOverall({
 }: {
   areaName: string;
   result: OverallResult;
+  history: IndexPoint[];
   effectiveYm: number | null;
   onSelectItem: (code: string) => void;
   error: string | null;
@@ -30,7 +34,14 @@ export function GenzeiOverall({
   const top = ranked.slice(0, 5);
   const bottom = ranked.slice(-5).reverse();
   const maxBucket = Math.max(1, ...result.buckets.map((bucket) => bucket.count));
-  const rows = result.index;
+  const [range, setRange] = useState<KouriRange>("10y");
+  const fullLevel = Math.round((100 - result.expectedDrop) * 100) / 100;
+  const rebased = result.basePeriod ? rebaseIndex(history, result.basePeriod.from, result.basePeriod.to) : null;
+  const latestYm = history.at(-1)?.ym ?? null;
+  const from = latestYm ? rangeStart(latestYm, range) : null;
+  const rows = (rebased ?? [])
+    .filter((point) => from == null || point.ym >= from)
+    .map((point) => ({ ...point, full: effectiveYm != null && point.ym >= effectiveYm ? fullLevel : null }));
 
   return (
     <section aria-labelledby="genzei-overall" className="space-y-4 rounded-2xl border border-line bg-card p-4 sm:p-6">
@@ -86,7 +97,16 @@ export function GenzeiOverall({
 
       {rows.length > 0 && (
         <div>
-          <h3 className="font-bold">全体の価格の動き（基準期間＝100）</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">全体の価格の動き（基準期間＝100）</h3>
+            <RangeToggle<KouriRange> value={range} onChange={setRange} options={KOURI_RANGES} />
+          </div>
+          <p className="mt-1 text-xs text-ink-2">
+            毎月、品目ごとの「前年の同じ月からの価格の比」を幾何平均して、前年同月の水準につないだ指数です（連鎖方式）。
+            前の月とつなぐと、旬のある野菜や果物の値動きで線が下へずれていくため、季節が同じ月どうしで比べています。
+            銘柄や表示単位が変わった品目は、変わる前と後を比べません。調査を終えた品目も、調査していた期間は使います。
+            比べられる品目が{MIN_CHAIN_ITEMS}未満の月は線を途切れさせます。家計の支出額による重みづけはしていないため、消費者物価指数（CPI）とは一致しません。
+          </p>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             <LegendChip color="var(--s1)" label="対象品目の価格（幾何平均）" />
             {rows.some((row) => row.full != null) && <LegendChip color="var(--s2)" label="全額反映した場合" />}
@@ -103,7 +123,7 @@ export function GenzeiOverall({
                 )}
                 {simulation && (
                   <ReferenceLine
-                    y={Math.round((100 - result.expectedDrop) * 100) / 100}
+                    y={fullLevel}
                     stroke="var(--s2)"
                     strokeDasharray="6 4"
                     strokeWidth={2}
@@ -120,13 +140,14 @@ export function GenzeiOverall({
                         ym={row.ym}
                         rows={[
                           { color: "var(--s1)", label: `対象品目（${row.items}品目）`, value: row.value == null ? "値なし" : row.value.toFixed(1), strong: true },
+                          ...(row.yoy != null ? [{ color: "transparent", label: "前年同月比", value: `${row.yoy > 0 ? "+" : ""}${row.yoy.toFixed(1)}%` }] : []),
                           ...(row.full != null ? [{ color: "var(--s2)", label: "全額反映した場合", value: row.full.toFixed(1) }] : []),
                         ]}
                       />
                     );
                   }}
                 />
-                <Line type="linear" dataKey="value" stroke="var(--s1)" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} isAnimationActive={false} />
+                <Line type="linear" dataKey="value" stroke="var(--s1)" strokeWidth={2} dot={rows.length <= 24 ? { r: 3 } : false} connectNulls={false} isAnimationActive={false} />
                 <Line type="linear" dataKey="full" stroke="var(--s2)" strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls={false} isAnimationActive={false} />
               </LineChart>
             )}

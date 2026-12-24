@@ -201,3 +201,84 @@ export function overall(
     index,
   };
 }
+
+/** 長い期間の指数に使う品目（調査を終えた品目も、その期間は使う） */
+export function isFoodHistoryItem(item: Pick<RetailItem, "code" | "name">): boolean {
+  return /^01\d{3}$/.test(item.code) && !item.name.includes("外食");
+}
+
+/** value: 指数の水準 / yoy: 前年同月比（%） / items: その月の計算に使えた品目数 */
+export type IndexPoint = { ym: number; value: number | null; yoy: number | null; items: number };
+
+/** 1か月の比を計算するのに必要な最少の品目数（これより少ない月は計算しない） */
+export const MIN_CHAIN_ITEMS = 20;
+
+type PreparedItem = { byYm: Map<number, number>; breaks: ConditionBreak[] };
+
+/** from → to の価格の比を、両方に価格があり銘柄・単位が同じ品目について対数で集める */
+function logRatios(prepared: readonly PreparedItem[], from: number, to: number): number[] {
+  const logs: number[] = [];
+  for (const item of prepared) {
+    const now = item.byYm.get(to);
+    const before = item.byYm.get(from);
+    if (now == null || before == null) continue;
+    if (segmentOf(to, item.breaks) !== segmentOf(from, item.breaks)) continue;
+    logs.push(Math.log(now / before));
+  }
+  return logs;
+}
+
+const geoMean = (logs: readonly number[]) => Math.exp(logs.reduce((sum, value) => sum + value, 0) / logs.length);
+
+/**
+ * 長い期間の指数（前年同月とつなぐ連鎖方式）。
+ * 品目ごとの「今月 ÷ 前年同月」の幾何平均を、前年同月の水準にかけてつなぐ。
+ * 前月とつなぐと、旬のある品目（野菜・果物など）の値動きで下向きにずれていくため、季節が同じ月どうしで比べる。
+ * 最初の12か月は、最初の月との比で水準を決める。前年同月の水準がない月だけ、前月とつなぐ。
+ * 両方の月に価格があり、銘柄・単位が変わっていない品目だけを使う。
+ * 最初の月を 100 とする（あとで rebaseIndex で基準を変える）。
+ */
+export function chainedIndex(items: readonly { points: readonly RetailPoint[]; breaks: readonly ConditionBreak[] }[]): IndexPoint[] {
+  const prepared: PreparedItem[] = items.map((item) => ({
+    byYm: new Map(item.points.filter((point) => point.value != null && point.value > 0).map((point) => [point.ym, point.value!])),
+    breaks: [...item.breaks, ...unitBreaks(item.points)],
+  }));
+  const months = [...new Set(items.flatMap((item) => item.points.map((point) => point.ym)))].sort((a, b) => a - b);
+  if (months.length === 0) return [];
+  const first = months[0];
+  const firstYearEnd = addMonths(first, 12);
+  const levels = new Map<number, number>([[first, 100]]);
+  const result: IndexPoint[] = [];
+  for (const ym of months) {
+    let count = ym === first ? prepared.filter((item) => item.byYm.has(ym)).length : 0;
+    if (ym !== first) {
+      // つなぐ相手: 前年同月（最初の1年は最初の月）→ 前月 の順に、水準があり品目が足りるもの
+      const candidates = [ym < firstYearEnd ? first : addMonths(ym, -12), addMonths(ym, -1)];
+      for (const from of candidates) {
+        const level = levels.get(from);
+        if (level == null) continue;
+        const logs = logRatios(prepared, from, ym);
+        if (logs.length < MIN_CHAIN_ITEMS) continue;
+        levels.set(ym, level * geoMean(logs));
+        count = logs.length;
+        break;
+      }
+    }
+    const value = levels.get(ym) ?? null;
+    const yearAgo = levels.get(addMonths(ym, -12));
+    const yoy = value != null && yearAgo != null ? Math.round((value / yearAgo - 1) * 1000) / 10 : null;
+    result.push({ ym, value, yoy, items: count });
+  }
+  return result;
+}
+
+/** from〜to の平均を 100 にそろえる（その期間に値がなければ null を返す） */
+export function rebaseIndex(points: readonly IndexPoint[], from: number, to: number): IndexPoint[] | null {
+  const base = points.filter((point) => point.ym >= from && point.ym <= to && point.value != null);
+  if (base.length === 0) return null;
+  const mean = base.reduce((sum, point) => sum + point.value!, 0) / base.length;
+  return points.map((point) => ({
+    ...point,
+    value: point.value == null ? null : Math.round((point.value / mean) * 10000) / 100,
+  }));
+}

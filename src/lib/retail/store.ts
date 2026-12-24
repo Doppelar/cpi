@@ -187,8 +187,8 @@ export type StoredWindow = {
   toYm: number;
   updatedDate: string;
   fetchedAt: string;
-  /** 品目コード → 価格（古い順） */
-  data: Record<string, RetailPoint[]>;
+  /** 品目コード → 価格（queries.ts の短い形） */
+  data: unknown;
 };
 
 /** 都市ごとに保存した「対象品目すべての、必要な月だけの価格」 */
@@ -205,7 +205,7 @@ export async function readFoodWindow(statsDataId: string, areaCode: string): Pro
     toYm: Number(rows[0].to_ym),
     updatedDate: String(rows[0].updated_date),
     fetchedAt: new Date(rows[0].fetched_at as string).toISOString(),
-    data: rows[0].data as Record<string, RetailPoint[]>,
+    data: rows[0].data,
   };
 }
 
@@ -215,7 +215,7 @@ export async function writeFoodWindow(
   fromYm: number,
   toYm: number,
   updatedDate: string,
-  data: Record<string, RetailPoint[]>
+  data: unknown
 ): Promise<string> {
   await ensureRetailSchema();
   const rows = await sql()`

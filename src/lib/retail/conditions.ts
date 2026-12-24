@@ -1,4 +1,4 @@
-import type { BrandChange, RetailItem } from "./parse";
+import { type BrandChange, isUnitChange, type RetailItem } from "./parse";
 import { addMonths, type ConditionBreak } from "./reflection";
 
 const shorten = (value: string, max = 60) => {
@@ -8,15 +8,19 @@ const shorten = (value: string, max = 60) => {
 
 /**
  * 品目の調査条件が切り替わる月を集める。
- * - 統計局の新旧対照表にある基本銘柄の改正（品目名だけの変更は除く）
+ * - 統計局の新旧対照表にある基本銘柄の改正と表示単位の変更（品目名だけの変更は除く）
  * - e-Stat の品目名にある「※YYYY年MM月までは…」（表章単位の変更）
  */
 export function conditionBreaks(item: RetailItem, changes: readonly BrandChange[]): ConditionBreak[] {
   const breaks: ConditionBreak[] = changes
-    .filter((change) => change.code === item.code && !change.nameOnly)
+    // 前に保存した資料（nameOnly の判定が単位の変更を見ていなかった）でも、単位の変更を区切りにする
+    .filter((change) => change.code === item.code && (!change.nameOnly || isUnitChange(change.unit)))
     .map((change) => ({
       ym: change.ym,
-      reason: `基本銘柄の改正（旧: ${shorten(change.oldBrand)} → 新: ${shorten(change.newBrand)}）`,
+      reason:
+        shorten(change.oldBrand) === shorten(change.newBrand)
+          ? `表示単位の変更（${shorten(change.unit.replace(/\s*\n*↓\s*\n*/g, " → "))}）`
+          : `基本銘柄の改正（旧: ${shorten(change.oldBrand)} → 新: ${shorten(change.newBrand)}）`,
     }));
   if (item.unitChangedAfterYm != null) {
     breaks.push({

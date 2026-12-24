@@ -258,9 +258,14 @@ export type BrandChange = {
   newBrand: string;
   oldBrand: string;
   unit: string;
-  /** 銘柄の中身が同じで、品目名だけが変わったもの */
+  /** 銘柄の中身も単位も同じで、品目名だけが変わったもの */
   nameOnly: boolean;
 };
+
+/** 単位の欄が「100g ↓ 1kg」のように変更を表しているか */
+export function isUnitChange(unit: string): boolean {
+  return /↓|→/.test(unit);
+}
 
 const cellText = (cell: Cell) => (cell == null ? "" : String(cell)).trim();
 const squash = (value: string) => toHalfWidth(value).replace(/\s+/g, "");
@@ -327,7 +332,7 @@ export function parseBrandChanges(sheets: readonly { name: string; rows: Cell[][
         newBrand,
         oldBrand,
         unit: unitCol >= 0 ? cellText(row[unitCol]) : "",
-        nameOnly: squash(newBrand) === squash(oldBrand),
+        nameOnly: squash(newBrand) === squash(oldBrand) && !isUnitChange(cellText(row[unitCol] ?? "")),
       });
     }
   }

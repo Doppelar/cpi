@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { fetchItemsWindow, fetchRetailItemAllAreas, fetchRetailSeries } from "./estat";
 import { importRetail } from "./import";
 import type { RetailMeta, RetailPoint } from "./parse";
+import { addMonths } from "./reflection";
 import { RETAIL_STATS_DATA_ID } from "./source";
 import {
   type BrandChangesDoc,
@@ -142,41 +143,78 @@ export type FoodWindowResult = {
   error: string | null;
 };
 
+/** 価格だけの短い形（最初の月と、そこから1か月ずつの値）。キャッシュ（1件2MBまで）に収める */
+type PackedSeries = { start: number; values: (number | null)[]; unit: string | null };
+
+export function packSeries(points: readonly RetailPoint[]): PackedSeries | null {
+  if (points.length === 0) return null;
+  const start = points[0].ym;
+  const values: (number | null)[] = [];
+  const byYm = new Map(points.map((point) => [point.ym, point.value]));
+  for (let ym = start; ym <= points[points.length - 1].ym; ym = addMonths(ym, 1)) values.push(byYm.get(ym) ?? null);
+  const units = new Set(points.map((point) => point.unit).filter(Boolean));
+  return { start, values, unit: units.size === 1 ? [...units][0] : null };
+}
+
+export function unpackSeries(packed: PackedSeries): RetailPoint[] {
+  return packed.values.map((value, index) => ({
+    ym: addMonths(packed.start, index),
+    value,
+    mark: null,
+    note: null,
+    unit: packed.unit,
+  }));
+}
+
+/** 保存した値が短い形か（前の形で保存した値は取り直す） */
+function isPacked(data: unknown): data is Record<string, PackedSeries> {
+  if (data == null || typeof data !== "object") return false;
+  const first = Object.values(data as Record<string, unknown>)[0] as PackedSeries | undefined;
+  return first == null || (typeof first.start === "number" && Array.isArray(first.values));
+}
+
+const pack = (data: Record<string, RetailPoint[]>) =>
+  Object.fromEntries(
+    Object.entries(data)
+      .map(([code, points]) => [code, packSeries(points)] as const)
+      .filter((entry): entry is readonly [string, PackedSeries] => entry[1] != null)
+  );
+
 /**
- * 1つの都市の、対象品目すべての価格（fromYm〜最新月）。
- * 統計表が更新されたか、必要な月が保存した範囲より前なら取り直す。失敗はキャッシュしない。
+ * 1つの都市の、飲食料品の全品目・全期間の価格。
+ * 統計表が更新されていたら取り直す（品目を100個ずつ、数回に分けて呼ぶ）。失敗はキャッシュしない。
  */
-const loadFoodWindow = unstable_cache(
-  async (statsDataId: string, areaCode: string, fromYm: number, updatedDate: string, itemCodes: string[]) => {
-    const stored = await readFoodWindow(statsDataId, areaCode);
-    if (stored && stored.updatedDate === updatedDate && stored.fromYm <= fromYm) {
-      return { fetchedAt: stored.fetchedAt, data: compact(stored.data) };
-    }
+const loadFoodData = unstable_cache(
+  async (statsDataId: string, areaCode: string, updatedDate: string, itemCodes: string[]) => {
     const { meta } = await getRetailMeta();
-    const toYm = meta.times.at(-1)?.ym ?? fromYm;
-    const map = await fetchItemsWindow(meta, itemCodes, areaCode, fromYm, toYm);
-    const data = Object.fromEntries(map);
-    const fetchedAt = await writeFoodWindow(statsDataId, areaCode, fromYm, toYm, updatedDate, data);
-    return { fetchedAt, data: compact(data) };
+    const fromYm = meta.times[0].ym;
+    const stored = await readFoodWindow(statsDataId, areaCode);
+    if (stored && stored.updatedDate === updatedDate && stored.fromYm <= fromYm && isPacked(stored.data)) {
+      return { fetchedAt: stored.fetchedAt, packed: stored.data };
+    }
+    const toYm = meta.times[meta.times.length - 1].ym;
+    const data = Object.fromEntries(await fetchItemsWindow(meta, itemCodes, areaCode, fromYm, toYm));
+    const packed = pack(data);
+    const fetchedAt = await writeFoodWindow(statsDataId, areaCode, fromYm, toYm, updatedDate, packed);
+    return { fetchedAt, packed };
   },
-  ["retail-food-window"],
+  ["retail-food-data"],
   { revalidate: 86400, tags: [RETAIL_CACHE_TAG] }
 );
 
-export async function getFoodWindow(
-  meta: RetailMeta,
-  areaCode: string,
-  fromYm: number,
-  itemCodes: string[]
-): Promise<FoodWindowResult> {
+export async function getFoodData(meta: RetailMeta, areaCode: string, itemCodes: string[]): Promise<FoodWindowResult> {
+  const unpack = (packed: Record<string, PackedSeries>) =>
+    Object.fromEntries(Object.entries(packed).map(([code, series]) => [code, unpackSeries(series)]));
   try {
-    const result = await loadFoodWindow(meta.statsDataId, areaCode, fromYm, meta.updatedDate, itemCodes);
-    return { ...result, stale: false, error: null };
+    const result = await loadFoodData(meta.statsDataId, areaCode, meta.updatedDate, itemCodes);
+    return { data: unpack(result.packed), fetchedAt: result.fetchedAt, stale: false, error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : "価格を取得できませんでした";
     console.error("小売物価（飲食料品全体）の取得に失敗しました", { areaCode, message });
     const stored = await readFoodWindow(meta.statsDataId, areaCode).catch(() => null);
-    if (stored) return { data: compact(stored.data), fetchedAt: stored.fetchedAt, stale: true, error: message };
+    if (stored && isPacked(stored.data)) {
+      return { data: unpack(stored.data), fetchedAt: stored.fetchedAt, stale: true, error: message };
+    }
     return { data: {}, fetchedAt: null, stale: false, error: message };
   }
 }

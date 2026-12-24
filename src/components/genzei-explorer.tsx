@@ -11,7 +11,7 @@ import {
   type TaxSettings,
 } from "@/lib/retail/reflection";
 import { FOOD_CUT } from "@/lib/retail/policy";
-import { overall, type OverallItemInput } from "@/lib/retail/overall";
+import { type IndexPoint, overall, type OverallItemInput } from "@/lib/retail/overall";
 import { GenzeiChart } from "./genzei-chart";
 import { GenzeiOverall } from "./genzei-overall";
 import { DataTable } from "./trend-charts";
@@ -90,6 +90,7 @@ export function GenzeiExplorer({
   brandDocAvailable,
   source,
   overallItems,
+  historyIndex,
   overallError,
   overallStale,
   seriesError,
@@ -108,6 +109,7 @@ export function GenzeiExplorer({
   brandDocAvailable: boolean;
   source: Source;
   overallItems: OverallItemInput[];
+  historyIndex: IndexPoint[];
   overallError: string | null;
   overallStale: boolean;
   seriesError: string | null;
@@ -349,6 +351,7 @@ export function GenzeiExplorer({
       <GenzeiOverall
         areaName={area?.name ?? ""}
         result={overallResult}
+        history={historyIndex}
         effectiveYm={parseDate(date)?.ym ?? null}
         onSelectItem={(code) => navigate({ item: code })}
         error={overallError}

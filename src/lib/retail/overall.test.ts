@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isFoodTargetItem, overall, overallWindowStart } from "./overall";
+import { chainedIndex, isFoodHistoryItem, isFoodTargetItem, overall, overallWindowStart, rebaseIndex } from "./overall";
 import type { RetailPoint } from "./parse";
+import { addMonths } from "./reflection";
 
 const pts = (values: [number, number | null][]): RetailPoint[] =>
   values.map(([ym, value]) => ({ ym, value, mark: null, note: null, unit: "円" }));
@@ -73,5 +74,84 @@ describe("全体の指標", () => {
     expect(result.actualDrop).toBeNull();
     expect(result.used).toHaveLength(1);
     expect(result.basePeriod).toEqual({ from: 202609, to: 202611 });
+  });
+});
+
+describe("長い期間の指数（連鎖方式）", () => {
+  const many = (make: (index: number) => [number, number | null][], count = 20) =>
+    Array.from({ length: count }, (_, index) => ({ points: pts(make(index)), breaks: [] as { ym: number; reason: string }[] }));
+
+  const months = (start: number, count: number) => Array.from({ length: count }, (_, index) => addMonths(start, index));
+
+  it("最初の1年は最初の月との比、そのあとは前年同月とつなぐ", () => {
+    // 毎年1割ずつ上がり、夏(7月)だけ旬で半額になる品目
+    const items = many(() =>
+      months(202401, 25).map((ym): [number, number] => {
+        const year = Math.floor(ym / 100) - 2024;
+        return [ym, 100 * 1.1 ** year * (ym % 100 === 7 ? 0.5 : 1)];
+      })
+    );
+    const result = chainedIndex(items);
+    const at = (ym: number) => result.find((point) => point.ym === ym)!;
+    expect(at(202407).value).toBeCloseTo(50);
+    expect(at(202501).value).toBeCloseTo(110);
+    expect(at(202507).value).toBeCloseTo(55);
+    expect(at(202601).value).toBeCloseTo(121);
+    expect(at(202601).yoy).toBe(10);
+    expect(at(202412).yoy).toBeNull(); // 前年同月がまだない
+    expect(at(202501).items).toBe(20);
+  });
+
+  it("旬で上下しても、前月とつなぐ方式のように下へずれていかない", () => {
+    // いつもある20品目は100円のまま。旬の20品目は5月に200円で出て毎月1割下がり、10月で消え、翌年5月にまた200円で出る。
+    // 前月とつなぐと値下がりだけを拾い続けて下へずれるが、前年同月とつなげば同じ水準に戻る。
+    const steady = many(() => months(202401, 37).map((ym): [number, number] => [ym, 100]));
+    const seasonal = many(() =>
+      months(202401, 37)
+        .filter((ym) => ym % 100 >= 5 && ym % 100 <= 10)
+        .map((ym): [number, number] => [ym, 200 * 0.9 ** ((ym % 100) - 5)])
+    );
+    const result = chainedIndex([...steady, ...seasonal]);
+    const at = (ym: number) => result.find((point) => point.ym === ym)!.value;
+    expect(at(202601)).toBeCloseTo(at(202401)!);
+    expect(at(202610)).toBeCloseTo(at(202410)!);
+  });
+
+  it("銘柄が変わった月は、その品目を比べない", () => {
+    const items = [
+      ...many(() => [[202601, 100], [202602, 100]]),
+      { points: pts([[202601, 100], [202602, 500]]), breaks: [{ ym: 202602, reason: "改正" }] },
+    ];
+    expect(chainedIndex(items)[1]).toMatchObject({ value: 100, items: 20 });
+  });
+
+  it("比べられる品目が少ない月は出さない。前年同月がなければ前月とつなぐ", () => {
+    const items = many((index) =>
+      index < 5 ? [[202601, 100], [202602, 120], [202603, 120]] : [[202601, 100], [202603, 100]]
+    );
+    const result = chainedIndex(items);
+    expect(result[1].value).toBeNull();
+    expect(result[2].value).toBeCloseTo(100 * 1.2 ** (5 / 20)); // 最初の月とは20品目で比べられる
+    const gap = chainedIndex(many(() => [[202501, 100], [202502, 100], [202602, 100], [202603, 110]]));
+    expect(gap.find((point) => point.ym === 202603)?.value).toBeCloseTo(110); // 前年同月はないので前月とつなぐ
+  });
+
+  it("期間の平均を100にそろえる", () => {
+    const rebased = rebaseIndex(
+      [
+        { ym: 202601, value: 50, yoy: null, items: 1 },
+        { ym: 202602, value: 100, yoy: null, items: 1 },
+        { ym: 202603, value: null, yoy: null, items: 0 },
+      ],
+      202601,
+      202602
+    );
+    expect(rebased?.map((point) => point.value)).toEqual([66.67, 133.33, null]);
+    expect(rebaseIndex([{ ym: 202601, value: null, yoy: null, items: 0 }], 202601, 202601)).toBeNull();
+  });
+
+  it("長い期間の品目には、調査を終えた品目も入れる（外食は入れない）", () => {
+    expect(isFoodHistoryItem({ code: "01003", name: "うるち米(複数原料米)" })).toBe(true);
+    expect(isFoodHistoryItem({ code: "02101", name: "うどん(外食)" })).toBe(false);
   });
 });
