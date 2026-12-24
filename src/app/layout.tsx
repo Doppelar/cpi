@@ -31,6 +31,7 @@ const NAV = [
   { href: "/keiki", label: "景気動向指数" },
   { href: "/kinyu", label: "金利・為替" },
   { href: "/kakei", label: "生活費" },
+  { href: "/kouri", label: "品目別の価格" },
   { href: "/genzei", label: "減税の反映" },
   { href: "/chingin", label: "賃金" },
   { href: "/saiteichingin", label: "最低賃金" },

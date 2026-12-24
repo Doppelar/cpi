@@ -5,6 +5,7 @@ import {
   parseStatsData,
   type RetailMeta,
   type RetailPoint,
+  type StatsPoint,
 } from "./parse";
 import { ESTAT_API_BASE, RETAIL_STATS_DATA_ID } from "./source";
 
@@ -57,14 +58,10 @@ export async function fetchRetailMeta(statsDataId = RETAIL_STATS_DATA_ID): Promi
   return parseMetaInfo(await callApi("getMetaInfo", { statsDataId, explanationGetFlg: "Y" }));
 }
 
-/** 1つの品目・1つの都市の全期間の価格を取る（NEXT_KEY でページを送る） */
-export async function fetchRetailSeries(
-  meta: RetailMeta,
-  itemCode: string,
-  areaCode: string
-): Promise<RetailPoint[]> {
+/** 品目（と都市）を絞って全期間の値を取る（NEXT_KEY でページを送る） */
+async function fetchValues(meta: RetailMeta, itemCode: string, areaCode: string | null): Promise<StatsPoint[]> {
   const timeCodes = new Map(meta.times.map((time) => [time.code, time.ym]));
-  const points: RetailPoint[] = [];
+  const points: StatsPoint[] = [];
   let start = 1;
   for (let page = 0; page < MAX_PAGES; page++) {
     const json = await callApi("getStatsData", {
@@ -72,7 +69,7 @@ export async function fetchRetailSeries(
       cdTab: meta.tabCode,
       cdCat01: meta.cat01Code,
       cdCat02: itemCode,
-      cdArea: areaCode,
+      ...(areaCode ? { cdArea: areaCode } : {}),
       metaGetFlg: "N",
       cntGetFlg: "N",
       explanationGetFlg: "N",
@@ -84,11 +81,30 @@ export async function fetchRetailSeries(
     });
     const result = parseStatsData(json, timeCodes);
     points.push(...result.points);
-    if (result.nextKey == null) {
-      const byYm = new Map(points.map((point) => [point.ym, point]));
-      return [...byYm.values()].sort((a, b) => a.ym - b.ym);
-    }
+    if (result.nextKey == null) return points;
     start = result.nextKey;
   }
   throw new EStatApiError("e-Stat API のページ送りが終わりませんでした", null);
+}
+
+/** 地域ごとに分け、同じ月が重なったら後の値を使い、古い順に並べる */
+function groupByArea(points: readonly StatsPoint[], fallbackArea: string | null): Map<string, RetailPoint[]> {
+  const byArea = new Map<string, Map<number, RetailPoint>>();
+  for (const { area, ...point } of points) {
+    const key = area ?? fallbackArea;
+    if (!key) continue;
+    if (!byArea.has(key)) byArea.set(key, new Map());
+    byArea.get(key)!.set(point.ym, point);
+  }
+  return new Map([...byArea].map(([area, months]) => [area, [...months.values()].sort((a, b) => a.ym - b.ym)]));
+}
+
+/** 1つの品目・1つの都市の全期間の価格を取る */
+export async function fetchRetailSeries(meta: RetailMeta, itemCode: string, areaCode: string): Promise<RetailPoint[]> {
+  return groupByArea(await fetchValues(meta, itemCode, areaCode), areaCode).get(areaCode) ?? [];
+}
+
+/** 1つの品目の全都市・全期間の価格を1回（必要ならページ送り）で取る */
+export async function fetchRetailItemAllAreas(meta: RetailMeta, itemCode: string): Promise<Map<string, RetailPoint[]>> {
+  return groupByArea(await fetchValues(meta, itemCode, null), null);
 }

@@ -52,6 +52,20 @@ type Source = {
   brandChangesUrl: string;
 };
 
+/**
+ * 成立済みの制度（国税庁「消費税率引下げ特設サイト」で確認: 令和9年4月1日〜令和11年3月31日、
+ * 飲食料品の税率を 8% から 1% に引下げ。令和8年12月14日成立）。
+ * 実施済みとは扱わず、ボタンで条件を入れたときだけ使う。
+ */
+const FOOD_CUT = {
+  label: "飲食料品の消費税率の臨時的な引下げ",
+  note: "2026年12月14日成立、2027年4月1日〜2029年3月31日の2年間",
+  effectiveDate: "2027-04-01",
+  beforePercent: 8,
+  afterPercent: 1,
+  sourceUrl: "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/zeiritsuhikisage.htm",
+} as const;
+
 const ymParam = (value: string | undefined) => (value && /^\d{6}$/.test(value) ? Number(value) : null);
 
 /** 日本時間の今日（YYYY-MM-DD） */
@@ -213,7 +227,7 @@ export function GenzeiExplorer({
             <li>
               反映率には、減税のほかに原材料費・季節・為替・人件費などの影響もまざります。減税の効果そのもの（因果効果）や、企業の利益を直接示すものではありません。
             </li>
-            <li>減税の実施日と税率は、ご自身で設定してください。このページは、まだ確認されていない政策を実施済みとして扱いません。</li>
+            <li>減税の実施日と税率は、ご自身で設定してください（成立済みの飲食料品の税率引下げは、ボタンで入れられます）。実施日より前は、実施済みとして扱いません。</li>
           </ul>
         </div>
       </section>
@@ -278,6 +292,33 @@ export function GenzeiExplorer({
         <h2 id="genzei-settings" className="text-lg font-bold">
           減税の条件を設定する
         </h2>
+        <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm">
+          <p className="font-semibold">決まっている制度の条件を入れる</p>
+          <p className="mt-1 text-ink-2">
+            {FOOD_CUT.label}（{FOOD_CUT.note}）。{" "}
+            <a className="text-accent underline" href={FOOD_CUT.sourceUrl} target="_blank" rel="noreferrer">
+              国税庁の説明
+            </a>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setDate(FOOD_CUT.effectiveDate);
+              setBeforeInput(String(FOOD_CUT.beforePercent));
+              setAfterInput(String(FOOD_CUT.afterPercent));
+              setTargeted(true);
+              setBaseFrom(null);
+              setBaseTo(null);
+              setCompareYm(null);
+            }}
+            className="mt-2 rounded-full bg-accent px-4 py-2 text-sm font-bold text-white"
+          >
+            この条件を入れる（{FOOD_CUT.effectiveDate.replace(/-/g, "/")}・{FOOD_CUT.beforePercent}% → {FOOD_CUT.afterPercent}%）
+          </button>
+          <p className="mt-2 text-xs text-ink-2">
+            対象は酒類・外食を除く飲食料品です。選んだ品目が対象かどうかは、ご自身で確かめてください（外食・酒類・日用品などは 10% のままです）。
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="block text-sm">
             <span className="font-semibold">減税の実施日</span>

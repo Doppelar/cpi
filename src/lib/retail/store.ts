@@ -25,6 +25,14 @@ export const RETAIL_SCHEMA = [
     fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (stats_data_id, item_code, area_code)
   )`,
+  `CREATE TABLE IF NOT EXISTS retail_item_fetches (
+    stats_data_id TEXT NOT NULL,
+    item_code TEXT NOT NULL,
+    updated_date TEXT NOT NULL,
+    area_count INTEGER NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (stats_data_id, item_code)
+  )`,
 ];
 
 export const ensureRetailSchema = schemaOnce(RETAIL_SCHEMA);
@@ -114,6 +122,52 @@ export async function writeSeries(
     VALUES (${statsDataId}, ${itemCode}, ${areaCode}, ${updatedDate}, ${JSON.stringify(points)}::jsonb, NOW())
     ON CONFLICT (stats_data_id, item_code, area_code) DO UPDATE
       SET updated_date = EXCLUDED.updated_date, points = EXCLUDED.points, fetched_at = EXCLUDED.fetched_at
+    RETURNING fetched_at`;
+  return new Date(rows[0].fetched_at as string).toISOString();
+}
+
+export type StoredItem = { updatedDate: string; fetchedAt: string; series: Record<string, RetailPoint[]> };
+
+/** 品目の全都市分（まとめて取ったことがあれば、その記録と値） */
+export async function readItemAllAreas(statsDataId: string, itemCode: string): Promise<StoredItem | null> {
+  const marks = await sql()`
+    SELECT updated_date, fetched_at FROM retail_item_fetches
+    WHERE stats_data_id = ${statsDataId} AND item_code = ${itemCode}`.catch((error) => {
+    if (missing(error)) return [];
+    throw error;
+  });
+  if (!marks[0]) return null;
+  const rows = await sql()`
+    SELECT area_code, points FROM retail_series
+    WHERE stats_data_id = ${statsDataId} AND item_code = ${itemCode} AND updated_date = ${String(marks[0].updated_date)}`;
+  return {
+    updatedDate: String(marks[0].updated_date),
+    fetchedAt: new Date(marks[0].fetched_at as string).toISOString(),
+    series: Object.fromEntries(rows.map((row) => [String(row.area_code), row.points as RetailPoint[]])),
+  };
+}
+
+/** 品目の全都市分をまとめて保存する（都市ごとの保存も同時に新しくなる） */
+export async function writeItemAllAreas(
+  statsDataId: string,
+  itemCode: string,
+  updatedDate: string,
+  series: Map<string, RetailPoint[]>
+): Promise<string> {
+  await ensureRetailSchema();
+  const records = [...series].map(([area_code, points]) => ({ area_code, points }));
+  const db = sql();
+  await db`
+    INSERT INTO retail_series (stats_data_id, item_code, area_code, updated_date, points, fetched_at)
+    SELECT ${statsDataId}, ${itemCode}, x.area_code, ${updatedDate}, x.points, NOW()
+    FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS x(area_code TEXT, points JSONB)
+    ON CONFLICT (stats_data_id, item_code, area_code) DO UPDATE
+      SET updated_date = EXCLUDED.updated_date, points = EXCLUDED.points, fetched_at = EXCLUDED.fetched_at`;
+  const rows = await db`
+    INSERT INTO retail_item_fetches (stats_data_id, item_code, updated_date, area_count, fetched_at)
+    VALUES (${statsDataId}, ${itemCode}, ${updatedDate}, ${records.length}, NOW())
+    ON CONFLICT (stats_data_id, item_code) DO UPDATE
+      SET updated_date = EXCLUDED.updated_date, area_count = EXCLUDED.area_count, fetched_at = EXCLUDED.fetched_at
     RETURNING fetched_at`;
   return new Date(rows[0].fetched_at as string).toISOString();
 }

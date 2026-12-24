@@ -175,11 +175,14 @@ export type RetailPoint = {
   unit: string | null;
 };
 
+/** 統計データの1つの値（どの地域の値か付き） */
+export type StatsPoint = RetailPoint & { area: string | null };
+
 export type StatsDataPage = {
   status: "ok" | "empty";
   total: number;
   nextKey: number | null;
-  points: RetailPoint[];
+  points: StatsPoint[];
 };
 
 /** 価格の文字を数にする（"1,234" も読む）。読めなければ null */
@@ -212,7 +215,7 @@ export function parseStatsData(json: unknown, timeCodes: ReadonlyMap<string, num
       text(note),
     ])
   );
-  const points: RetailPoint[] = [];
+  const points: StatsPoint[] = [];
   for (const value of asArray(dataInf?.VALUE as Json | Json[])) {
     const ym = timeCodes.get(String(value["@time"]));
     if (ym == null) continue;
@@ -228,6 +231,7 @@ export function parseStatsData(json: unknown, timeCodes: ReadonlyMap<string, num
       mark: price == null ? raw || null : null,
       note: notes || null,
       unit: value["@unit"] ? String(value["@unit"]) : null,
+      area: value["@area"] ? String(value["@area"]) : null,
     });
   }
   points.sort((a, b) => a.ym - b.ym);

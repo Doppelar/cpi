@@ -7,6 +7,7 @@ export const PUBLIC_PAGES = [
   { path: "/tokyo", priority: 0.9 },
   { path: "/keiki", priority: 0.9 },
   { path: "/kakei", priority: 0.9 },
+  { path: "/kouri", priority: 0.8 },
   { path: "/genzei", priority: 0.8 },
   { path: "/chingin", priority: 0.9 },
   { path: "/chingin/bukka", priority: 0.9 },
